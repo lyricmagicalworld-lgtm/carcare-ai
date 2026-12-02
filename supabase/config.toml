@@ -1,0 +1,4 @@
+project_id = "kcqjcchzanhdepuyepre"
+
+[functions.analyze-receipt]
+verify_jwt = false

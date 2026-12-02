@@ -7,6 +7,7 @@ import {
   CheckCircle2,
   Coins,
   Gauge,
+  Loader2,
   Pencil,
   Plus,
   ShieldCheck,
@@ -14,6 +15,7 @@ import {
 } from 'lucide-react';
 import { CATEGORY_STYLES, TREATMENT_CATEGORIES } from '../data/seedData';
 import { formatCurrency, formatKm, getReminderStatus } from '../utils/formatters';
+import { translateSupabaseError } from '../utils/supabaseService';
 
 const CURRENT_YEAR = new Date().getFullYear();
 
@@ -28,6 +30,7 @@ export default function DashboardScreen({
 }) {
   const [isEditingKm, setIsEditingKm] = useState(false);
   const [kmInput, setKmInput] = useState(String(vehicle.odometer));
+  const [kmSaving, setKmSaving] = useState(false);
   const [kmError, setKmError] = useState('');
 
   const [showReminderForm, setShowReminderForm] = useState(false);
@@ -35,7 +38,9 @@ export default function DashboardScreen({
   const [remType, setRemType] = useState('date');
   const [remDueDate, setRemDueDate] = useState('');
   const [remDueKm, setRemDueKm] = useState('');
+  const [remSaving, setRemSaving] = useState(false);
   const [remError, setRemError] = useState('');
+  const [completingReminderId, setCompletingReminderId] = useState(null);
 
   const currentYear = CURRENT_YEAR;
   const annualTreatments = treatments.filter((t) => {
@@ -61,18 +66,26 @@ export default function DashboardScreen({
     setIsEditingKm(true);
   }
 
-  function handleSaveKm(e) {
+  async function handleSaveKm(e) {
     e.preventDefault();
     const parsed = Number(kmInput);
     if (Number.isNaN(parsed) || parsed < 0 || parsed > 1500000) {
       setKmError('יש להזין מספר קילומטרים תקין.');
       return;
     }
-    onUpdateOdometer(vehicle.id, Math.round(parsed));
-    setIsEditingKm(false);
+    setKmError('');
+    setKmSaving(true);
+    try {
+      await onUpdateOdometer(vehicle.id, Math.round(parsed));
+      setIsEditingKm(false);
+    } catch (err) {
+      setKmError(translateSupabaseError(err, 'לא ניתן לעדכן את הקילומטראז׳. נסו שוב.'));
+    } finally {
+      setKmSaving(false);
+    }
   }
 
-  function handleSaveReminder(e) {
+  async function handleSaveReminder(e) {
     e.preventDefault();
     if (!remTitle.trim()) {
       setRemError('יש להזין כותרת לתזכורת.');
@@ -87,21 +100,36 @@ export default function DashboardScreen({
       return;
     }
 
-    onAddReminder({
-      vehicleId: vehicle.id,
-      title: remTitle.trim(),
-      type: remType,
-      dueDate: remType === 'date' ? remDueDate : null,
-      dueKm: remType === 'km' ? Number(remDueKm) : null,
-      category: remType === 'date' ? 'ביטוח/טסט' : 'טיפול תקופתי',
-      notes: '',
-    });
-
-    setRemTitle('');
-    setRemDueDate('');
-    setRemDueKm('');
     setRemError('');
-    setShowReminderForm(false);
+    setRemSaving(true);
+    try {
+      await onAddReminder({
+        vehicleId: vehicle.id,
+        title: remTitle.trim(),
+        type: remType,
+        dueDate: remType === 'date' ? remDueDate : null,
+        dueKm: remType === 'km' ? Number(remDueKm) : null,
+      });
+
+      setRemTitle('');
+      setRemDueDate('');
+      setRemDueKm('');
+      setRemError('');
+      setShowReminderForm(false);
+    } catch (err) {
+      setRemError(translateSupabaseError(err, 'לא ניתן לשמור את התזכורת. נסו שוב.'));
+    } finally {
+      setRemSaving(false);
+    }
+  }
+
+  async function handleCompleteReminderClick(reminderId) {
+    setCompletingReminderId(reminderId);
+    try {
+      await onCompleteReminder(reminderId);
+    } finally {
+      setCompletingReminderId(null);
+    }
   }
 
   return (
@@ -120,7 +148,7 @@ export default function DashboardScreen({
               </div>
               <h2 className="mt-2 text-xl font-bold leading-snug">{vehicle.name}</h2>
               <p className="mt-0.5 text-xs text-sky-100">
-                שנת {vehicle.year} · {vehicle.fuelType} · מס׳ רישוי {vehicle.plate}
+                {vehicle.makeModel ? `${vehicle.makeModel} · ` : ''}שנת {vehicle.year} · מס׳ רישוי {vehicle.plate}
               </p>
             </div>
 
@@ -178,14 +206,17 @@ export default function DashboardScreen({
                 <div className="flex gap-2">
                   <button
                     type="submit"
-                    className="flex-1 rounded-xl bg-sky-600 px-4 py-2 text-sm font-semibold text-white transition hover:bg-sky-700 sm:flex-none"
+                    disabled={kmSaving}
+                    className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-xl bg-sky-600 px-4 py-2 text-sm font-semibold text-white transition hover:bg-sky-700 disabled:opacity-70 sm:flex-none"
                   >
-                    שמור
+                    {kmSaving && <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />}
+                    <span>{kmSaving ? 'שומר...' : 'שמור'}</span>
                   </button>
                   <button
                     type="button"
+                    disabled={kmSaving}
                     onClick={() => setIsEditingKm(false)}
-                    className="flex-1 rounded-xl border border-slate-200 bg-white px-4 py-2 text-sm font-medium text-slate-700 transition hover:bg-slate-50 sm:flex-none"
+                    className="flex-1 rounded-xl border border-slate-200 bg-white px-4 py-2 text-sm font-medium text-slate-700 transition hover:bg-slate-50 disabled:opacity-50 sm:flex-none"
                   >
                     ביטול
                   </button>
@@ -289,16 +320,19 @@ export default function DashboardScreen({
             <div className="flex justify-end gap-2">
               <button
                 type="button"
+                disabled={remSaving}
                 onClick={() => setShowReminderForm(false)}
-                className="rounded-lg px-3 py-1.5 text-xs font-medium text-slate-600 hover:bg-slate-200/60"
+                className="rounded-lg px-3 py-1.5 text-xs font-medium text-slate-600 hover:bg-slate-200/60 disabled:opacity-50"
               >
                 ביטול
               </button>
               <button
                 type="submit"
-                className="rounded-lg bg-sky-600 px-4 py-1.5 text-xs font-semibold text-white hover:bg-sky-700"
+                disabled={remSaving}
+                className="inline-flex items-center gap-1.5 rounded-lg bg-sky-600 px-4 py-1.5 text-xs font-semibold text-white hover:bg-sky-700 disabled:opacity-70"
               >
-                הוסף תזכורת
+                {remSaving && <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />}
+                <span>{remSaving ? 'מוסיף...' : 'הוסף תזכורת'}</span>
               </button>
             </div>
           </form>
@@ -355,11 +389,16 @@ export default function DashboardScreen({
 
                   <button
                     type="button"
-                    onClick={() => onCompleteReminder(rem.id)}
-                    className="inline-flex shrink-0 items-center justify-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 shadow-2xs transition hover:border-teal-300 hover:bg-teal-50 hover:text-teal-800"
+                    disabled={completingReminderId === rem.id}
+                    onClick={() => handleCompleteReminderClick(rem.id)}
+                    className="inline-flex shrink-0 items-center justify-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 shadow-2xs transition hover:border-teal-300 hover:bg-teal-50 hover:text-teal-800 disabled:opacity-60"
                   >
-                    <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" />
-                    <span>סמן כבוצע</span>
+                    {completingReminderId === rem.id ? (
+                      <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
+                    ) : (
+                      <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" />
+                    )}
+                    <span>{completingReminderId === rem.id ? 'מעדכן...' : 'סמן כבוצע'}</span>
                   </button>
                 </div>
               );

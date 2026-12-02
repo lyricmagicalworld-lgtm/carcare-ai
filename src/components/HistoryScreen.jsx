@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Calendar, Gauge, MapPin, Plus, Trash2, Wrench } from 'lucide-react';
+import { Calendar, Gauge, Loader2, MapPin, Plus, Trash2, Wrench } from 'lucide-react';
 import { CATEGORY_STYLES, TREATMENT_CATEGORIES } from '../data/seedData';
 import { formatCurrency, formatHebrewDate, formatKm } from '../utils/formatters';
 import AddTreatmentModal from './AddTreatmentModal';
@@ -9,13 +9,12 @@ export default function HistoryScreen({
   treatments,
   onAddTreatment,
   onDeleteTreatment,
-  prefillDraft,
-  onClearPrefillDraft,
 }) {
   const [selectedCategory, setSelectedCategory] = useState('הכל');
   const [manualModalOpen, setManualModalOpen] = useState(false);
+  const [deletingId, setDeletingId] = useState(null);
 
-  const isModalOpen = manualModalOpen || Boolean(prefillDraft);
+  const isModalOpen = manualModalOpen;
 
   const sortedTreatments = [...treatments].sort((a, b) =>
     String(b.date).localeCompare(String(a.date))
@@ -33,8 +32,14 @@ export default function HistoryScreen({
 
   function handleCloseModal() {
     setManualModalOpen(false);
-    if (prefillDraft) {
-      onClearPrefillDraft();
+  }
+
+  async function handleDeleteClick(treatmentId) {
+    setDeletingId(treatmentId);
+    try {
+      await onDeleteTreatment(treatmentId);
+    } finally {
+      setDeletingId(null);
     }
   }
 
@@ -130,12 +135,17 @@ export default function HistoryScreen({
                     </span>
                     <button
                       type="button"
-                      onClick={() => onDeleteTreatment(item.id)}
+                      disabled={deletingId === item.id}
+                      onClick={() => handleDeleteClick(item.id)}
                       aria-label={`מחק טיפול: ${item.title}`}
                       title="מחק רשומה"
-                      className="rounded-lg p-1 text-slate-400 transition hover:bg-rose-50 hover:text-rose-600"
+                      className="rounded-lg p-1 text-slate-400 transition hover:bg-rose-50 hover:text-rose-600 disabled:opacity-50"
                     >
-                      <Trash2 className="h-4 w-4" aria-hidden="true" />
+                      {deletingId === item.id ? (
+                        <Loader2 className="h-4 w-4 animate-spin text-rose-500" aria-hidden="true" />
+                      ) : (
+                        <Trash2 className="h-4 w-4" aria-hidden="true" />
+                      )}
                     </button>
                   </div>
                 </div>
@@ -167,14 +177,12 @@ export default function HistoryScreen({
       {isModalOpen && (
         <AddTreatmentModal
           vehicle={vehicle}
-          initialValues={
-            prefillDraft || {
-              category:
-                selectedCategory !== 'הכל'
-                  ? selectedCategory
-                  : TREATMENT_CATEGORIES[0],
-            }
-          }
+          initialValues={{
+            category:
+              selectedCategory !== 'הכל'
+                ? selectedCategory
+                : TREATMENT_CATEGORIES[0],
+          }}
           onClose={handleCloseModal}
           onSubmitTreatment={onAddTreatment}
         />

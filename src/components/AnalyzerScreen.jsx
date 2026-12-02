@@ -7,18 +7,47 @@ import {
   Lightbulb,
   Loader2,
   PlusCircle,
+  ShieldAlert,
   Sparkles,
 } from 'lucide-react';
 import { ANALYZER_PRESETS } from '../data/seedData';
-import { simulateAnalyzeText } from '../utils/analyzerEngine';
+import { formatCurrency } from '../utils/formatters';
+import { analyzeReceiptWithGemini } from '../utils/supabaseService';
+import AddTreatmentModal from './AddTreatmentModal';
 
-export default function AnalyzerScreen({ vehicle, onLogTreatmentFromAnalysis }) {
+const URGENCY_STYLES = {
+  גבוהה: {
+    badge: 'border-rose-200 bg-rose-50 text-rose-800',
+    card: 'border-rose-200 bg-rose-50/70',
+    title: 'text-rose-900',
+    icon: 'text-rose-600',
+    hint: 'דורש התייחסות מיידית או בדיקת בטיחות לפני המשך נסיעה רגילה.',
+  },
+  בינונית: {
+    badge: 'border-amber-200 bg-amber-50 text-amber-800',
+    card: 'border-amber-200 bg-amber-50/70',
+    title: 'text-amber-900',
+    icon: 'text-amber-600',
+    hint: 'מומלץ לתאם בדיקה או טיפול במוסך בימים הקרובים.',
+  },
+  נמוכה: {
+    badge: 'border-teal-200 bg-teal-50 text-teal-800',
+    card: 'border-teal-200 bg-teal-50/70',
+    title: 'text-teal-900',
+    icon: 'text-teal-600',
+    hint: 'תחזוקה שוטפת או טיפול שהושלם — אין סימן לסכנה מיידית.',
+  },
+};
+
+export default function AnalyzerScreen({ vehicle, onAddTreatment, onNavigateHistory }) {
   const [inputText, setInputText] = useState('');
   const [isAnalyzing, setIsAnalyzing] = useState(false);
   const [result, setResult] = useState(null);
   const [error, setError] = useState('');
+  const [isSaveModalOpen, setIsSaveModalOpen] = useState(false);
+  const [savedSuccess, setSavedSuccess] = useState(false);
 
-  function runAnalysis(textToAnalyze) {
+  async function runAnalysis(textToAnalyze) {
     const trimmed = textToAnalyze.trim();
     if (!trimmed) {
       setError('יש להדביק טקסט מחשבונית או לתאר נורת אזהרה / תקלה.');
@@ -26,13 +55,17 @@ export default function AnalyzerScreen({ vehicle, onLogTreatmentFromAnalysis }) 
     }
 
     setError('');
+    setSavedSuccess(false);
     setIsAnalyzing(true);
 
-    window.setTimeout(() => {
-      const analysis = simulateAnalyzeText(trimmed);
+    try {
+      const analysis = await analyzeReceiptWithGemini(trimmed, vehicle);
       setResult(analysis);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'אירעה שגיאה בניתוח מול Gemini AI.');
+    } finally {
       setIsAnalyzing(false);
-    }, 450);
+    }
   }
 
   function handlePresetClick(presetText) {
@@ -45,12 +78,28 @@ export default function AnalyzerScreen({ vehicle, onLogTreatmentFromAnalysis }) 
     runAnalysis(inputText);
   }
 
-  const urgencyBadgeStyle =
-    result?.urgencyLevel === 'high'
-      ? 'border-rose-200 bg-rose-50 text-rose-800'
-      : result?.urgencyLevel === 'medium'
-        ? 'border-amber-200 bg-amber-50 text-amber-800'
-        : 'border-teal-200 bg-teal-50 text-teal-800';
+  async function handleSaveTreatment(treatmentPayload) {
+    await onAddTreatment(treatmentPayload);
+    setSavedSuccess(true);
+  }
+
+  const urgencyMeta = URGENCY_STYLES[result?.urgency] || URGENCY_STYLES['בינונית'];
+
+  const buildSaveInitialValues = () => {
+    if (!result) return undefined;
+    const notesParts = [
+      inputText.trim(),
+      result.what_was_done ? `סיכום AI: ${result.what_was_done}` : '',
+      result.next_steps ? `המלצה להמשך: ${result.next_steps}` : '',
+    ].filter(Boolean);
+
+    return {
+      category: result.suggested_category,
+      title: result.title || 'טיפול / בדיקת רכב',
+      cost: result.detected_cost_ils ?? 0,
+      notes: notesParts.join('\n\n'),
+    };
+  };
 
   return (
     <div className="space-y-5">
@@ -69,8 +118,8 @@ export default function AnalyzerScreen({ vehicle, onLogTreatmentFromAnalysis }) 
             </div>
           </div>
 
-          <span className="rounded-full border border-sky-200 bg-sky-50 px-3 py-1 text-[11px] font-semibold text-sky-800">
-            סימולציה חכמה (ללא שרת)
+          <span className="rounded-full border border-teal-200 bg-teal-50 px-3 py-1 text-[11px] font-semibold text-teal-800">
+            מחובר ל-Gemini AI (צד שרת)
           </span>
         </div>
 
@@ -82,8 +131,9 @@ export default function AnalyzerScreen({ vehicle, onLogTreatmentFromAnalysis }) 
               <button
                 key={preset.id}
                 type="button"
+                disabled={isAnalyzing}
                 onClick={() => handlePresetClick(preset.text)}
-                className="rounded-full border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs font-medium text-slate-700 transition hover:border-sky-300 hover:bg-sky-50 hover:text-sky-800"
+                className="rounded-full border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs font-medium text-slate-700 transition hover:border-sky-300 hover:bg-sky-50 hover:text-sky-800 disabled:cursor-not-allowed disabled:opacity-60"
               >
                 {preset.label}
               </button>
@@ -99,24 +149,35 @@ export default function AnalyzerScreen({ vehicle, onLogTreatmentFromAnalysis }) 
             <textarea
               id="analyzer-input"
               rows={4}
+              disabled={isAnalyzing}
               placeholder="לדוגמה: החלפת רפידות וצלחות בלם קדמיות כולל נוזל בלמים 1,680 ש״ח... או: נדלקה נורת מנוע כתומה ויש רעידות ברמזור."
               value={inputText}
               onChange={(e) => setInputText(e.target.value)}
-              className="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm leading-relaxed text-slate-900 focus:border-sky-500 focus:outline-none focus:ring-2 focus:ring-sky-500/20"
+              className="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm leading-relaxed text-slate-900 focus:border-sky-500 focus:outline-none focus:ring-2 focus:ring-sky-500/20 disabled:bg-slate-50"
             />
           </div>
 
-          {error && <p className="text-xs font-medium text-rose-700">{error}</p>}
+          {error && (
+            <div
+              role="alert"
+              className="flex items-start gap-2 rounded-xl border border-rose-200 bg-rose-50 px-3.5 py-2.5 text-xs font-medium text-rose-800"
+            >
+              <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-rose-600" aria-hidden="true" />
+              <span>{error}</span>
+            </div>
+          )}
 
           <div className="flex flex-wrap items-center justify-between gap-2">
             <button
               type="button"
+              disabled={isAnalyzing}
               onClick={() => {
                 setInputText('');
                 setResult(null);
                 setError('');
+                setSavedSuccess(false);
               }}
-              className="text-xs font-medium text-slate-500 hover:text-slate-800"
+              className="text-xs font-medium text-slate-500 hover:text-slate-800 disabled:opacity-50"
             >
               נקה טקסט
             </button>
@@ -129,7 +190,7 @@ export default function AnalyzerScreen({ vehicle, onLogTreatmentFromAnalysis }) 
               {isAnalyzing ? (
                 <>
                   <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
-                  <span>מנתח...</span>
+                  <span>מנתח באמצעות Gemini AI...</span>
                 </>
               ) : (
                 <>
@@ -142,18 +203,21 @@ export default function AnalyzerScreen({ vehicle, onLogTreatmentFromAnalysis }) 
         </form>
       </section>
 
-      {/* Structured Result Card */}
+      {/* Structured Result Cards */}
       {result && !isAnalyzing && (
         <section
           aria-live="polite"
           aria-label="תוצאת ניתוח CarCare AI"
           className="overflow-hidden rounded-2xl border border-sky-200 bg-white shadow-sm"
         >
+          {/* Result Header */}
           <div className="border-b border-slate-100 bg-gradient-to-l from-sky-50 to-teal-50/70 px-5 py-4">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <span className="text-xs font-semibold text-sky-700">{result.inputType}</span>
+              <span className="text-xs font-semibold text-sky-700">
+                {result.input_type || 'ניתוח CarCare AI'}
+              </span>
               <span
-                className={`inline-flex items-center gap-1 rounded-full border px-3 py-0.5 text-xs font-bold ${urgencyBadgeStyle}`}
+                className={`inline-flex items-center gap-1 rounded-full border px-3 py-0.5 text-xs font-bold ${urgencyMeta.badge}`}
               >
                 <AlertCircle className="h-3.5 w-3.5" aria-hidden="true" />
                 דחיפות: {result.urgency}
@@ -163,76 +227,118 @@ export default function AnalyzerScreen({ vehicle, onLogTreatmentFromAnalysis }) 
           </div>
 
           <div className="space-y-4 p-5">
-            {/* Plain Hebrew explanation */}
-            <div>
+            {/* Card 1: What was done / issue meaning */}
+            <div className="rounded-xl border border-slate-200 bg-slate-50/60 p-4">
               <h4 className="flex items-center gap-1.5 text-sm font-bold text-slate-900">
                 <ClipboardList className="h-4 w-4 text-sky-600" aria-hidden="true" />
-                <span>הסבר בעברית פשוטה</span>
+                <span>מה בוצע / משמעות התקלה</span>
               </h4>
-              <p className="mt-1.5 text-sm leading-relaxed text-slate-700">{result.summary}</p>
+              <p className="mt-2 text-sm leading-relaxed text-slate-700">{result.what_was_done}</p>
+
+              {Array.isArray(result.key_points) && result.key_points.length > 0 && (
+                <ul className="mt-3 space-y-1.5 border-t border-slate-200/70 pt-3">
+                  {result.key_points.map((point, idx) => (
+                    <li
+                      key={idx}
+                      className="flex items-start gap-2 text-xs leading-relaxed text-slate-700"
+                    >
+                      <CheckCircle2
+                        className="mt-0.5 h-3.5 w-3.5 shrink-0 text-teal-600"
+                        aria-hidden="true"
+                      />
+                      <span>{point}</span>
+                    </li>
+                  ))}
+                </ul>
+              )}
             </div>
 
-            {/* Key points */}
-            <div className="rounded-xl border border-slate-100 bg-slate-50 p-3.5">
-              <h4 className="text-xs font-bold text-slate-800">נקודות עיקריות שכדאי להכיר:</h4>
-              <ul className="mt-2 space-y-1.5">
-                {result.itemsBreakdown.map((point, idx) => (
-                  <li key={idx} className="flex items-start gap-2 text-xs leading-relaxed text-slate-700">
-                    <CheckCircle2
-                      className="mt-0.5 h-3.5 w-3.5 shrink-0 text-teal-600"
-                      aria-hidden="true"
-                    />
-                    <span>{point}</span>
-                  </li>
-                ))}
-              </ul>
+            {/* Cards 2 & 3: Urgency + Price Fairness */}
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+              <div className={`rounded-xl border p-4 ${urgencyMeta.card}`}>
+                <h4 className={`flex items-center gap-1.5 text-xs font-bold ${urgencyMeta.title}`}>
+                  <ShieldAlert className={`h-4 w-4 ${urgencyMeta.icon}`} aria-hidden="true" />
+                  <span>רמת דחיפות: {result.urgency}</span>
+                </h4>
+                <p className="mt-1.5 text-xs leading-relaxed text-slate-700">{urgencyMeta.hint}</p>
+              </div>
+
+              <div className="rounded-xl border border-sky-200 bg-sky-50/60 p-4">
+                <div className="flex flex-wrap items-center justify-between gap-1.5">
+                  <h4 className="flex items-center gap-1.5 text-xs font-bold text-sky-900">
+                    <Coins className="h-4 w-4 text-sky-700" aria-hidden="true" />
+                    <span>הערכת הוגנות מחיר / עלות משוערת</span>
+                  </h4>
+                  {typeof result.detected_cost_ils === 'number' && result.detected_cost_ils > 0 && (
+                    <span className="rounded-full bg-white px-2.5 py-0.5 text-[11px] font-bold text-sky-800 shadow-2xs">
+                      זוהה: {formatCurrency(result.detected_cost_ils)}
+                    </span>
+                  )}
+                </div>
+                <p className="mt-1.5 text-xs leading-relaxed text-sky-950/90">
+                  {result.price_fairness}
+                </p>
+              </div>
             </div>
 
-            {/* Price assessment */}
-            <div className="rounded-xl border border-sky-100 bg-sky-50/60 p-3.5">
-              <h4 className="flex items-center gap-1.5 text-xs font-bold text-sky-900">
-                <Coins className="h-4 w-4 text-sky-700" aria-hidden="true" />
-                <span>הערכת מחיר והוגנות</span>
-              </h4>
-              <p className="mt-1 text-xs leading-relaxed text-sky-950/90">
-                {result.priceAssessment}
-              </p>
-            </div>
-
-            {/* Next steps */}
-            <div className="rounded-xl border border-teal-100 bg-teal-50/60 p-3.5">
+            {/* Card 4: Next Steps */}
+            <div className="rounded-xl border border-teal-200 bg-teal-50/60 p-4">
               <h4 className="flex items-center gap-1.5 text-xs font-bold text-teal-900">
                 <Lightbulb className="h-4 w-4 text-teal-700" aria-hidden="true" />
-                <span>המלצה להמשך</span>
+                <span>המלצה פרקטית להמשך</span>
               </h4>
-              <p className="mt-1 text-xs leading-relaxed text-teal-950/90">
-                {result.recommendation}
+              <p className="mt-1.5 text-xs leading-relaxed text-teal-950/90">
+                {result.next_steps}
               </p>
             </div>
 
-            {/* Action to log directly in history */}
+            {savedSuccess && (
+              <div
+                role="status"
+                className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-teal-200 bg-teal-50 px-4 py-3 text-xs font-semibold text-teal-900"
+              >
+                <div className="flex items-center gap-2">
+                  <CheckCircle2 className="h-4 w-4 shrink-0 text-teal-600" aria-hidden="true" />
+                  <span>הניתוח נשמר בהצלחה בהיסטוריית הטיפולים של {vehicle.name}!</span>
+                </div>
+                {onNavigateHistory && (
+                  <button
+                    type="button"
+                    onClick={onNavigateHistory}
+                    className="rounded-lg bg-teal-700 px-3 py-1 text-[11px] font-bold text-white transition hover:bg-teal-800"
+                  >
+                    צפה בהיסטוריה
+                  </button>
+                )}
+              </div>
+            )}
+
+            {/* Action to log directly into maintenance_logs */}
             <div className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 pt-3">
               <p className="text-[11px] text-slate-500">
-                הניתוח מבוסס על סימולציית דמה מקומית. בגרסה הבאה יחובר ל-Gemini API.
+                מופעל על ידי Gemini AI דרך Supabase Edge Function מאובטח.
               </p>
 
               <button
                 type="button"
-                onClick={() =>
-                  onLogTreatmentFromAnalysis({
-                    category: result.suggestedCategory,
-                    title: result.title,
-                    notes: result.analyzedSnippet,
-                  })
-                }
-                className="inline-flex items-center gap-1.5 rounded-xl border border-sky-200 bg-sky-50 px-3.5 py-2 text-xs font-semibold text-sky-800 transition hover:bg-sky-100"
+                onClick={() => setIsSaveModalOpen(true)}
+                className="inline-flex items-center gap-1.5 rounded-xl bg-sky-600 px-4 py-2 text-xs font-semibold text-white shadow-xs transition hover:bg-sky-700"
               >
                 <PlusCircle className="h-4 w-4" aria-hidden="true" />
-                <span>תעד בהיסטוריית הטיפולים</span>
+                <span>שמור בהיסטוריית הטיפולים</span>
               </button>
             </div>
           </div>
         </section>
+      )}
+
+      {isSaveModalOpen && result && (
+        <AddTreatmentModal
+          vehicle={vehicle}
+          initialValues={buildSaveInitialValues()}
+          onClose={() => setIsSaveModalOpen(false)}
+          onSubmitTreatment={handleSaveTreatment}
+        />
       )}
     </div>
   );

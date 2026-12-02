@@ -1,26 +1,29 @@
 import { useState } from 'react';
-import { X, Car } from 'lucide-react';
+import { Car, Loader2, X } from 'lucide-react';
+import { translateSupabaseError } from '../utils/supabaseService';
 
 const CURRENT_YEAR = new Date().getFullYear();
 
 export default function AddVehicleModal({ isOpen, onClose, onAddVehicle }) {
-  const [name, setName] = useState('');
+  const [nickname, setNickname] = useState('');
+  const [makeModel, setMakeModel] = useState('');
   const [year, setYear] = useState(String(CURRENT_YEAR - 4));
   const [plate, setPlate] = useState('');
   const [odometer, setOdometer] = useState('45000');
-  const [fuelType, setFuelType] = useState('בנזין');
+  const [isSaving, setIsSaving] = useState(false);
   const [error, setError] = useState('');
 
   if (!isOpen) return null;
 
-  function handleSubmit(e) {
+  async function handleSubmit(e) {
     e.preventDefault();
-    const trimmedName = name.trim();
+    const trimmedMakeModel = makeModel.trim();
+    const trimmedNickname = nickname.trim();
     const parsedYear = Number(year);
     const parsedOdometer = Number(odometer);
 
-    if (!trimmedName) {
-      setError('יש להזין שם או דגם רכב.');
+    if (!trimmedMakeModel && !trimmedNickname) {
+      setError('יש להזין יצרן ודגם או כינוי לרכב.');
       return;
     }
     if (!parsedYear || parsedYear < 1985 || parsedYear > new Date().getFullYear() + 1) {
@@ -32,18 +35,27 @@ export default function AddVehicleModal({ isOpen, onClose, onAddVehicle }) {
       return;
     }
 
-    onAddVehicle({
-      name: trimmedName,
-      year: parsedYear,
-      plate: plate.trim() || '00-999-00 (דמה)',
-      odometer: parsedOdometer,
-      fuelType: fuelType.trim() || 'בנזין',
-    });
-
-    setName('');
-    setPlate('');
     setError('');
-    onClose();
+    setIsSaving(true);
+    try {
+      await onAddVehicle({
+        nickname: trimmedNickname || trimmedMakeModel,
+        makeModel: trimmedMakeModel || trimmedNickname,
+        year: parsedYear,
+        plate: plate.trim() || '00-999-00 (דמה)',
+        odometer: Math.round(parsedOdometer),
+      });
+
+      setNickname('');
+      setMakeModel('');
+      setPlate('');
+      setError('');
+      onClose();
+    } catch (err) {
+      setError(translateSupabaseError(err, 'לא ניתן לשמור את הרכב. נסו שוב.'));
+    } finally {
+      setIsSaving(false);
+    }
   }
 
   return (
@@ -66,8 +78,9 @@ export default function AddVehicleModal({ isOpen, onClose, onAddVehicle }) {
           <button
             type="button"
             onClick={onClose}
+            disabled={isSaving}
             aria-label="סגור חלון"
-            className="rounded-lg p-1.5 text-slate-400 transition hover:bg-slate-100 hover:text-slate-700"
+            className="rounded-lg p-1.5 text-slate-400 transition hover:bg-slate-100 hover:text-slate-700 disabled:opacity-50"
           >
             <X className="h-5 w-5" />
           </button>
@@ -81,15 +94,31 @@ export default function AddVehicleModal({ isOpen, onClose, onAddVehicle }) {
           )}
 
           <div>
-            <label htmlFor="vehicle-name" className="mb-1 block text-xs font-semibold text-slate-700">
-              כינוי / יצרן ודגם *
+            <label htmlFor="vehicle-make-model" className="mb-1 block text-xs font-semibold text-slate-700">
+              יצרן ודגם *
             </label>
             <input
-              id="vehicle-name"
+              id="vehicle-make-model"
               type="text"
-              placeholder="לדוגמה: מאזדה 3 משפחתית"
-              value={name}
-              onChange={(e) => setName(e.target.value)}
+              placeholder="לדוגמה: טויוטה קורולה / מאזדה 3"
+              value={makeModel}
+              onChange={(e) => setMakeModel(e.target.value)}
+              disabled={isSaving}
+              className="w-full rounded-xl border border-slate-300 px-3 py-2.5 text-sm text-slate-900 focus:border-sky-500 focus:outline-none focus:ring-2 focus:ring-sky-500/20"
+            />
+          </div>
+
+          <div>
+            <label htmlFor="vehicle-nickname" className="mb-1 block text-xs font-semibold text-slate-700">
+              כינוי לרכב (אופציונלי)
+            </label>
+            <input
+              id="vehicle-nickname"
+              type="text"
+              placeholder="לדוגמה: רכב משפחתי"
+              value={nickname}
+              onChange={(e) => setNickname(e.target.value)}
+              disabled={isSaving}
               className="w-full rounded-xl border border-slate-300 px-3 py-2.5 text-sm text-slate-900 focus:border-sky-500 focus:outline-none focus:ring-2 focus:ring-sky-500/20"
             />
           </div>
@@ -104,6 +133,7 @@ export default function AddVehicleModal({ isOpen, onClose, onAddVehicle }) {
                 type="number"
                 value={year}
                 onChange={(e) => setYear(e.target.value)}
+                disabled={isSaving}
                 className="w-full rounded-xl border border-slate-300 px-3 py-2.5 text-sm text-slate-900 focus:border-sky-500 focus:outline-none focus:ring-2 focus:ring-sky-500/20"
               />
             </div>
@@ -117,57 +147,43 @@ export default function AddVehicleModal({ isOpen, onClose, onAddVehicle }) {
                 type="number"
                 value={odometer}
                 onChange={(e) => setOdometer(e.target.value)}
+                disabled={isSaving}
                 className="w-full rounded-xl border border-slate-300 px-3 py-2.5 text-sm text-slate-900 focus:border-sky-500 focus:outline-none focus:ring-2 focus:ring-sky-500/20"
               />
             </div>
           </div>
 
-          <div className="grid grid-cols-2 gap-3">
-            <div>
-              <label htmlFor="vehicle-fuel" className="mb-1 block text-xs font-semibold text-slate-700">
-                סוג הנעה
-              </label>
-              <select
-                id="vehicle-fuel"
-                value={fuelType}
-                onChange={(e) => setFuelType(e.target.value)}
-                className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-sm text-slate-900 focus:border-sky-500 focus:outline-none focus:ring-2 focus:ring-sky-500/20"
-              >
-                <option value="בנזין">בנזין</option>
-                <option value="היברידי">היברידי</option>
-                <option value="חשמלי">חשמלי</option>
-                <option value="דיזל">דיזל</option>
-              </select>
-            </div>
-
-            <div>
-              <label htmlFor="vehicle-plate" className="mb-1 block text-xs font-semibold text-slate-700">
-                מספר רישוי (דמה)
-              </label>
-              <input
-                id="vehicle-plate"
-                type="text"
-                placeholder="00-999-00 (דמה)"
-                value={plate}
-                onChange={(e) => setPlate(e.target.value)}
-                className="w-full rounded-xl border border-slate-300 px-3 py-2.5 text-sm text-slate-900 focus:border-sky-500 focus:outline-none focus:ring-2 focus:ring-sky-500/20"
-              />
-            </div>
+          <div>
+            <label htmlFor="vehicle-plate" className="mb-1 block text-xs font-semibold text-slate-700">
+              מספר רישוי (דמה)
+            </label>
+            <input
+              id="vehicle-plate"
+              type="text"
+              placeholder="00-999-00 (דמה)"
+              value={plate}
+              onChange={(e) => setPlate(e.target.value)}
+              disabled={isSaving}
+              className="w-full rounded-xl border border-slate-300 px-3 py-2.5 text-sm text-slate-900 focus:border-sky-500 focus:outline-none focus:ring-2 focus:ring-sky-500/20"
+            />
           </div>
 
           <div className="flex items-center justify-end gap-2 pt-2">
             <button
               type="button"
               onClick={onClose}
-              className="rounded-xl border border-slate-200 px-4 py-2.5 text-sm font-medium text-slate-700 transition hover:bg-slate-50"
+              disabled={isSaving}
+              className="rounded-xl border border-slate-200 px-4 py-2.5 text-sm font-medium text-slate-700 transition hover:bg-slate-50 disabled:opacity-50"
             >
               ביטול
             </button>
             <button
               type="submit"
-              className="rounded-xl bg-sky-600 px-5 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-sky-700"
+              disabled={isSaving}
+              className="inline-flex items-center gap-2 rounded-xl bg-sky-600 px-5 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-sky-700 disabled:cursor-not-allowed disabled:opacity-70"
             >
-              שמור רכב
+              {isSaving && <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />}
+              <span>{isSaving ? 'שומר...' : 'שמור רכב'}</span>
             </button>
           </div>
         </form>

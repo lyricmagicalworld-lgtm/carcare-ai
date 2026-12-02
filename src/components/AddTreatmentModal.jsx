@@ -1,6 +1,7 @@
 import { useState } from 'react';
-import { X } from 'lucide-react';
+import { Loader2, X } from 'lucide-react';
 import { TREATMENT_CATEGORIES } from '../data/seedData';
+import { translateSupabaseError } from '../utils/supabaseService';
 
 export default function AddTreatmentModal({
   vehicle,
@@ -16,15 +17,19 @@ export default function AddTreatmentModal({
   );
   const [title, setTitle] = useState(() => initialValues?.title || '');
   const [odometer, setOdometer] = useState(() => String(vehicle.odometer));
-  const [cost, setCost] = useState('');
-  const [garage, setGarage] = useState('');
+  const [cost, setCost] = useState(() =>
+    initialValues?.cost !== undefined && initialValues?.cost !== null
+      ? String(initialValues.cost)
+      : ''
+  );
   const [notes, setNotes] = useState(() => initialValues?.notes || '');
+  const [isSaving, setIsSaving] = useState(false);
   const [formError, setFormError] = useState('');
 
-  function handleSubmit(e) {
+  async function handleSubmit(e) {
     e.preventDefault();
     if (!title.trim()) {
-      setFormError('יש להזין כותרת או תיאור לטיפול.');
+      setFormError('יש להזין כותרת או סיכום לטיפול.');
       return;
     }
     const parsedCost = Number(cost);
@@ -38,18 +43,24 @@ export default function AddTreatmentModal({
       return;
     }
 
-    onSubmitTreatment({
-      vehicleId: vehicle.id,
-      date,
-      category,
-      title: title.trim(),
-      odometer: Math.round(parsedOdometer),
-      cost: Math.round(parsedCost),
-      garage: garage.trim(),
-      notes: notes.trim(),
-    });
-
-    onClose();
+    setFormError('');
+    setIsSaving(true);
+    try {
+      await onSubmitTreatment({
+        vehicleId: vehicle.id,
+        date,
+        category,
+        title: title.trim(),
+        odometer: Math.round(parsedOdometer),
+        cost: Math.round(parsedCost),
+        notes: notes.trim(),
+      });
+      onClose();
+    } catch (err) {
+      setFormError(translateSupabaseError(err, 'לא ניתן לשמור את הטיפול. נסו שוב.'));
+    } finally {
+      setIsSaving(false);
+    }
   }
 
   return (
@@ -67,8 +78,9 @@ export default function AddTreatmentModal({
           <button
             type="button"
             onClick={onClose}
+            disabled={isSaving}
             aria-label="סגור טופס"
-            className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-100 hover:text-slate-700"
+            className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-100 hover:text-slate-700 disabled:opacity-50"
           >
             <X className="h-5 w-5" />
           </button>
@@ -91,6 +103,7 @@ export default function AddTreatmentModal({
                 type="date"
                 value={date}
                 onChange={(e) => setDate(e.target.value)}
+                disabled={isSaving}
                 className="w-full rounded-xl border border-slate-300 px-3 py-2.5 text-sm text-slate-900 focus:border-sky-500 focus:outline-none focus:ring-2 focus:ring-sky-500/20"
               />
             </div>
@@ -106,6 +119,7 @@ export default function AddTreatmentModal({
                 id="tr-category"
                 value={category}
                 onChange={(e) => setCategory(e.target.value)}
+                disabled={isSaving}
                 className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-sm text-slate-900 focus:border-sky-500 focus:outline-none focus:ring-2 focus:ring-sky-500/20"
               >
                 {TREATMENT_CATEGORIES.map((cat) => (
@@ -119,7 +133,7 @@ export default function AddTreatmentModal({
 
           <div>
             <label htmlFor="tr-title" className="mb-1 block text-xs font-semibold text-slate-700">
-              מה בוצע בטיפול *
+              מה בוצע בטיפול (סיכום) *
             </label>
             <input
               id="tr-title"
@@ -127,6 +141,7 @@ export default function AddTreatmentModal({
               placeholder="לדוגמה: טיפול 100,000 + החלפת מצתים"
               value={title}
               onChange={(e) => setTitle(e.target.value)}
+              disabled={isSaving}
               className="w-full rounded-xl border border-slate-300 px-3 py-2.5 text-sm text-slate-900 focus:border-sky-500 focus:outline-none focus:ring-2 focus:ring-sky-500/20"
             />
           </div>
@@ -144,6 +159,7 @@ export default function AddTreatmentModal({
                 type="number"
                 value={odometer}
                 onChange={(e) => setOdometer(e.target.value)}
+                disabled={isSaving}
                 className="w-full rounded-xl border border-slate-300 px-3 py-2.5 text-sm text-slate-900 focus:border-sky-500 focus:outline-none focus:ring-2 focus:ring-sky-500/20"
               />
             </div>
@@ -158,35 +174,23 @@ export default function AddTreatmentModal({
                 placeholder="950"
                 value={cost}
                 onChange={(e) => setCost(e.target.value)}
+                disabled={isSaving}
                 className="w-full rounded-xl border border-slate-300 px-3 py-2.5 text-sm text-slate-900 focus:border-sky-500 focus:outline-none focus:ring-2 focus:ring-sky-500/20"
               />
             </div>
           </div>
 
           <div>
-            <label htmlFor="tr-garage" className="mb-1 block text-xs font-semibold text-slate-700">
-              שם מוסך / מכון (אופציונלי)
-            </label>
-            <input
-              id="tr-garage"
-              type="text"
-              placeholder="לדוגמה: מוסך השלום"
-              value={garage}
-              onChange={(e) => setGarage(e.target.value)}
-              className="w-full rounded-xl border border-slate-300 px-3 py-2.5 text-sm text-slate-900 focus:border-sky-500 focus:outline-none focus:ring-2 focus:ring-sky-500/20"
-            />
-          </div>
-
-          <div>
             <label htmlFor="tr-notes" className="mb-1 block text-xs font-semibold text-slate-700">
-              הערות (אופציונלי)
+              טקסט חשבונית / שם מוסך והערות (אופציונלי)
             </label>
             <textarea
               id="tr-notes"
-              rows={2}
-              placeholder="פירוט חלקים שהוחלפו, אחריות או המלצות לטיפול הבא..."
+              rows={3}
+              placeholder="מוסך השלום · פירוט חלקים שהוחלפו, טקסט מקורי מהחשבונית או המלצות לטיפול הבא..."
               value={notes}
               onChange={(e) => setNotes(e.target.value)}
+              disabled={isSaving}
               className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm text-slate-900 focus:border-sky-500 focus:outline-none focus:ring-2 focus:ring-sky-500/20"
             />
           </div>
@@ -195,15 +199,18 @@ export default function AddTreatmentModal({
             <button
               type="button"
               onClick={onClose}
-              className="rounded-xl border border-slate-200 px-4 py-2.5 text-sm font-medium text-slate-700 hover:bg-slate-50"
+              disabled={isSaving}
+              className="rounded-xl border border-slate-200 px-4 py-2.5 text-sm font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-50"
             >
               ביטול
             </button>
             <button
               type="submit"
-              className="rounded-xl bg-sky-600 px-5 py-2.5 text-sm font-semibold text-white shadow-sm hover:bg-sky-700"
+              disabled={isSaving}
+              className="inline-flex items-center gap-2 rounded-xl bg-sky-600 px-5 py-2.5 text-sm font-semibold text-white shadow-sm hover:bg-sky-700 disabled:cursor-not-allowed disabled:opacity-70"
             >
-              שמור טיפול
+              {isSaving && <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />}
+              <span>{isSaving ? 'שומר...' : 'שמור טיפול'}</span>
             </button>
           </div>
         </form>
