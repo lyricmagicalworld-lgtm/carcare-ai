@@ -10,9 +10,9 @@ export default function MobileNav({ activeTab, onTabChange }) {
   return (
     <nav
       aria-label="ניווט תחתון"
-      className="fixed inset-x-0 bottom-0 z-30 border-t border-slate-200 bg-white/95 pb-safe backdrop-blur-md md:hidden"
+      className="pb-safe fixed inset-x-0 bottom-0 z-30 border-t border-slate-200 bg-white/95 backdrop-blur-md md:hidden"
     >
-      <div className="mx-auto grid max-w-md grid-cols-3 gap-1 px-2 py-1.5">
+      <div className="mx-auto grid max-w-md grid-cols-3 gap-2 px-3 py-2">
         {MOBILE_TABS.map((tab) => {
           const Icon = tab.icon;
           const isActive = activeTab === tab.id;
@@ -22,13 +22,17 @@ export default function MobileNav({ activeTab, onTabChange }) {
               type="button"
               onClick={() => onTabChange(tab.id)}
               aria-current={isActive ? 'page' : undefined}
-              className={`flex flex-col items-center justify-center gap-1 rounded-xl py-2 text-xs font-semibold transition focus:outline-none focus:ring-2 focus:ring-sky-500 ${
+              className={`flex min-h-[52px] flex-col items-center justify-center gap-1 rounded-xl px-2 py-2 text-xs font-semibold transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 ${
                 isActive
                   ? 'bg-sky-50 text-sky-700'
                   : 'text-slate-500 hover:bg-slate-50 hover:text-slate-800'
               }`}
             >
-              <Icon className={`h-5 w-5 ${isActive ? 'text-sky-600' : ''}`} aria-hidden="true" />
+              <Icon
+                className={`h-5 w-5 shrink-0 ${isActive ? 'text-sky-600' : ''}`}
+                strokeWidth={2}
+                aria-hidden="true"
+              />
               <span>{tab.label}</span>
             </button>
           );

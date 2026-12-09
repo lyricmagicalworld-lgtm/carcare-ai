@@ -11,11 +11,14 @@ import {
   Pencil,
   Plus,
   ShieldCheck,
+  Sparkles,
   TrendingUp,
+  Wrench,
 } from 'lucide-react';
 import { CATEGORY_STYLES, TREATMENT_CATEGORIES } from '../data/seedData';
 import { formatCurrency, formatKm, getReminderStatus } from '../utils/formatters';
 import { translateSupabaseError } from '../utils/supabaseService';
+import { ActionButton, ErrorAlert } from './ui';
 
 const CURRENT_YEAR = new Date().getFullYear();
 
@@ -31,7 +34,7 @@ export default function DashboardScreen({
   const [isEditingKm, setIsEditingKm] = useState(false);
   const [kmInput, setKmInput] = useState(String(vehicle.odometer));
   const [kmSaving, setKmSaving] = useState(false);
-  const [kmError, setKmError] = useState('');
+  const [kmError, setKmError] = useState(null); // { message, guidance, canRetry }
 
   const [showReminderForm, setShowReminderForm] = useState(false);
   const [remTitle, setRemTitle] = useState('');
@@ -39,7 +42,7 @@ export default function DashboardScreen({
   const [remDueDate, setRemDueDate] = useState('');
   const [remDueKm, setRemDueKm] = useState('');
   const [remSaving, setRemSaving] = useState(false);
-  const [remError, setRemError] = useState('');
+  const [remError, setRemError] = useState(null); // { message, guidance, canRetry }
   const [completingReminderId, setCompletingReminderId] = useState(null);
 
   const currentYear = CURRENT_YEAR;
@@ -62,45 +65,69 @@ export default function DashboardScreen({
 
   function openKmEditor() {
     setKmInput(String(vehicle.odometer));
-    setKmError('');
+    setKmError(null);
     setIsEditingKm(true);
   }
 
-  async function handleSaveKm(e) {
-    e.preventDefault();
+  async function saveKm() {
     const parsed = Number(kmInput);
-    if (Number.isNaN(parsed) || parsed < 0 || parsed > 1500000) {
-      setKmError('יש להזין מספר קילומטרים תקין.');
+    if (kmInput.trim() === '' || Number.isNaN(parsed) || parsed < 0 || parsed > 1500000) {
+      setKmError({
+        message: 'יש להזין מספר קילומטרים תקין (בין 0 ל-1,500,000).',
+        guidance: 'הזינו מספר שלם ללא אותיות או סימנים מיוחדים.',
+        canRetry: false,
+      });
       return;
     }
-    setKmError('');
+
+    setKmError(null);
     setKmSaving(true);
     try {
       await onUpdateOdometer(vehicle.id, Math.round(parsed));
       setIsEditingKm(false);
     } catch (err) {
-      setKmError(translateSupabaseError(err, 'לא ניתן לעדכן את הקילומטראז׳. נסו שוב.'));
+      setKmError({
+        message: translateSupabaseError(err, 'לא ניתן לעדכן את הקילומטראז׳ כרגע.'),
+        guidance: 'בדקו את החיבור לאינטרנט ונסו שוב.',
+        canRetry: true,
+      });
     } finally {
       setKmSaving(false);
     }
   }
 
-  async function handleSaveReminder(e) {
+  function handleSaveKm(e) {
     e.preventDefault();
+    saveKm();
+  }
+
+  async function saveReminder() {
     if (!remTitle.trim()) {
-      setRemError('יש להזין כותרת לתזכורת.');
+      setRemError({
+        message: 'יש להזין כותרת לתזכורת.',
+        guidance: 'לדוגמה: חידוש ביטוח מקיף או טיפול תקופתי.',
+        canRetry: false,
+      });
       return;
     }
     if (remType === 'date' && !remDueDate) {
-      setRemError('יש לבחור תאריך יעד.');
+      setRemError({
+        message: 'יש לבחור תאריך יעד לתזכורת.',
+        guidance: 'בחרו תאריך בלוח השנה או החליפו לסוג מעקב לפי קילומטראז׳.',
+        canRetry: false,
+      });
       return;
     }
     if (remType === 'km' && (!remDueKm || Number(remDueKm) <= 0)) {
-      setRemError('יש להזין יעד קילומטראז׳ תקין.');
+      setRemError({
+        message: 'יש להזין יעד קילומטראז׳ תקין.',
+        guidance: 'הזינו מספר קילומטרים גדול מ-0.',
+        canRetry: false,
+      });
       return;
     }
 
-    setRemError('');
+    setRemError(null);
     setRemSaving(true);
     try {
       await onAddReminder({
@@ -114,13 +141,22 @@ export default function DashboardScreen({
       setRemTitle('');
       setRemDueDate('');
       setRemDueKm('');
-      setRemError('');
+      setRemError(null);
       setShowReminderForm(false);
     } catch (err) {
-      setRemError(translateSupabaseError(err, 'לא ניתן לשמור את התזכורת. נסו שוב.'));
+      setRemError({
+        message: translateSupabaseError(err, 'לא ניתן לשמור את התזכורת כרגע.'),
+        guidance: 'בדקו את החיבור לאינטרנט ונסו שוב.',
+        canRetry: true,
+      });
     } finally {
       setRemSaving(false);
     }
+  }
+
+  function handleSaveReminder(e) {
+    e.preventDefault();
+    saveReminder();
   }
 
   async function handleCompleteReminderClick(reminderId) {
@@ -133,110 +169,129 @@ export default function DashboardScreen({
   }
 
   return (
-    <div className="space-y-5">
+    <div className="space-y-6">
       {/* Vehicle Details Hero Card */}
       <section
         aria-label="פרטי רכב נוכחי"
         className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-xs"
       >
-        <div className="bg-gradient-to-l from-sky-600 to-teal-600 px-5 py-4 text-white">
+        <div className="bg-gradient-to-l from-sky-600 to-teal-600 px-5 py-5 text-white sm:px-6">
           <div className="flex flex-wrap items-start justify-between gap-3">
             <div>
-              <div className="inline-flex items-center gap-1.5 rounded-full bg-white/15 px-2.5 py-0.5 text-xs font-medium text-white backdrop-blur-xs">
-                <ShieldCheck className="h-3.5 w-3.5" aria-hidden="true" />
+              <div className="inline-flex items-center gap-1.5 rounded-full bg-white/15 px-3 py-1 text-xs font-semibold text-white backdrop-blur-xs">
+                <ShieldCheck className="h-4 w-4 shrink-0" strokeWidth={2} aria-hidden="true" />
                 <span>רכב פעיל</span>
               </div>
-              <h2 className="mt-2 text-xl font-bold leading-snug">{vehicle.name}</h2>
-              <p className="mt-0.5 text-xs text-sky-100">
+              <h2 className="mt-2.5 text-xl font-extrabold leading-snug">{vehicle.name}</h2>
+              <p className="mt-1 text-xs text-sky-100">
                 {vehicle.makeModel ? `${vehicle.makeModel} · ` : ''}שנת {vehicle.year} · מס׳ רישוי {vehicle.plate}
               </p>
             </div>
 
-            <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-white/15 text-white">
-              <Car className="h-6 w-6" aria-hidden="true" />
+            <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-white/15 text-white">
+              <Car className="h-6 w-6" strokeWidth={2} aria-hidden="true" />
             </div>
           </div>
         </div>
 
-        <div className="p-5">
+        <div className="p-5 sm:p-6">
           <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
-            <div className="flex items-center gap-3">
-              <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-sky-50 text-sky-700">
-                <Gauge className="h-6 w-6" aria-hidden="true" />
+            <div className="flex items-center gap-3.5">
+              <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-sky-50 text-sky-700">
+                <Gauge className="h-5 w-5" strokeWidth={2} aria-hidden="true" />
               </div>
               <div>
                 <p className="text-xs font-medium text-slate-500">מד אוץ נוכחי (קילומטראז׳)</p>
-                <p className="text-2xl font-extrabold tracking-tight text-slate-900">
+                <p className="mt-0.5 text-2xl font-extrabold tracking-tight text-slate-900">
                   {formatKm(vehicle.odometer)}
                 </p>
               </div>
             </div>
 
             {!isEditingKm && (
-              <button
-                type="button"
-                onClick={openKmEditor}
-                className="inline-flex items-center justify-center gap-2 rounded-xl border border-sky-200 bg-sky-50 px-4 py-2.5 text-sm font-semibold text-sky-800 transition hover:bg-sky-100 focus:outline-none focus:ring-2 focus:ring-sky-500"
-              >
-                <Pencil className="h-4 w-4" aria-hidden="true" />
+              <ActionButton variant="secondary" onClick={openKmEditor}>
+                <Pencil className="h-4 w-4 shrink-0" strokeWidth={2} aria-hidden="true" />
                 <span>עדכן קילומטראז׳</span>
-              </button>
+              </ActionButton>
             )}
           </div>
 
           {isEditingKm && (
             <form
               onSubmit={handleSaveKm}
-              className="mt-4 rounded-xl border border-sky-200 bg-sky-50/60 p-3.5"
+              className="mt-5 space-y-3.5 rounded-xl border border-sky-200 bg-sky-50/60 p-4"
             >
-              <label
-                htmlFor="odometer-update-input"
-                className="mb-1.5 block text-xs font-semibold text-slate-700"
-              >
-                הזן קילומטראז׳ מעודכן (ק״מ)
-              </label>
-              <div className="flex flex-col gap-2 sm:flex-row">
-                <input
-                  id="odometer-update-input"
-                  type="number"
-                  value={kmInput}
-                  onChange={(e) => setKmInput(e.target.value)}
-                  className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm font-semibold text-slate-900 focus:border-sky-500 focus:outline-none focus:ring-2 focus:ring-sky-500/20"
-                />
-                <div className="flex gap-2">
-                  <button
-                    type="submit"
+              <div>
+                <label
+                  htmlFor="odometer-update-input"
+                  className="mb-1.5 block text-xs font-semibold text-slate-700"
+                >
+                  הזן קילומטראז׳ מעודכן (ק״מ)
+                </label>
+                <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
+                  <input
+                    id="odometer-update-input"
+                    type="number"
+                    value={kmInput}
+                    onChange={(e) => setKmInput(e.target.value)}
                     disabled={kmSaving}
-                    className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-xl bg-sky-600 px-4 py-2 text-sm font-semibold text-white transition hover:bg-sky-700 disabled:opacity-70 sm:flex-none"
-                  >
-                    {kmSaving && <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />}
-                    <span>{kmSaving ? 'שומר...' : 'שמור'}</span>
-                  </button>
-                  <button
-                    type="button"
-                    disabled={kmSaving}
-                    onClick={() => setIsEditingKm(false)}
-                    className="flex-1 rounded-xl border border-slate-200 bg-white px-4 py-2 text-sm font-medium text-slate-700 transition hover:bg-slate-50 disabled:opacity-50 sm:flex-none"
-                  >
-                    ביטול
-                  </button>
+                    className="h-10 w-full rounded-xl border border-slate-300 bg-white px-3.5 text-sm font-semibold text-slate-900 focus:border-sky-500 focus:outline-none focus:ring-2 focus:ring-sky-500/20 disabled:bg-slate-50"
+                  />
+                  <div className="flex shrink-0 gap-2.5">
+                    <ActionButton type="submit" variant="primary" disabled={kmSaving} className="flex-1 sm:flex-none">
+                      {kmSaving && <Loader2 className="h-4 w-4 shrink-0 animate-spin" strokeWidth={2} aria-hidden="true" />}
+                      <span>{kmSaving ? 'שומר...' : 'שמור'}</span>
+                    </ActionButton>
+                    <ActionButton
+                      variant="secondary"
+                      disabled={kmSaving}
+                      onClick={() => {
+                        setIsEditingKm(false);
+                        setKmError(null);
+                      }}
+                      className="flex-1 sm:flex-none"
+                    >
+                      ביטול
+                    </ActionButton>
+                  </div>
                 </div>
               </div>
-              {kmError && <p className="mt-1.5 text-xs font-medium text-rose-700">{kmError}</p>}
+
+              {kmError && (
+                <ErrorAlert
+                  message={kmError.message}
+                  guidance={kmError.guidance}
+                  onRetry={kmError.canRetry ? saveKm : undefined}
+                  isRetrying={kmSaving}
+                  onDismiss={() => setKmError(null)}
+                />
+              )}
             </form>
           )}
+
+          {/* Quick Product Paths */}
+          <div className="mt-5 flex flex-wrap items-center gap-3 border-t border-slate-100 pt-4">
+            <ActionButton variant="primary" onClick={() => onNavigateTab('analyzer')}>
+              <Sparkles className="h-4 w-4 shrink-0" strokeWidth={2} aria-hidden="true" />
+              <span>נתח חשבונית / תקלה</span>
+            </ActionButton>
+            <ActionButton variant="secondary" onClick={() => onNavigateTab('history')}>
+              <Wrench className="h-4 w-4 shrink-0" strokeWidth={2} aria-hidden="true" />
+              <span>היסטוריית טיפולים</span>
+            </ActionButton>
+          </div>
         </div>
       </section>
 
       {/* Upcoming Reminders / Alerts */}
       <section
         aria-label="התראות ותזכורות קרובות"
-        className="rounded-2xl border border-slate-200 bg-white p-5 shadow-xs"
+        className="rounded-2xl border border-slate-200 bg-white p-5 shadow-xs sm:p-6"
       >
-        <div className="flex items-center justify-between gap-2">
-          <div className="flex items-center gap-2">
-            <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-amber-50 text-amber-700">
-              <Bell className="h-5 w-5" aria-hidden="true" />
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="flex items-center gap-3">
+            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-amber-50 text-amber-700">
+              <Bell className="h-5 w-5" strokeWidth={2} aria-hidden="true" />
             </div>
             <div>
               <h3 className="text-base font-bold text-slate-900">התראות קרובות</h3>
@@ -244,25 +299,36 @@ export default function DashboardScreen({
             </div>
           </div>
 
-          <button
-            type="button"
-            onClick={() => setShowReminderForm((prev) => !prev)}
-            className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs font-semibold text-slate-700 transition hover:bg-slate-100"
+          <ActionButton
+            variant="secondary"
+            onClick={() => {
+              setRemError(null);
+              setShowReminderForm((prev) => !prev);
+            }}
           >
-            <Plus className="h-3.5 w-3.5" aria-hidden="true" />
-            <span>תזכורת</span>
-          </button>
+            <Plus className="h-4 w-4 shrink-0" strokeWidth={2} aria-hidden="true" />
+            <span>{showReminderForm ? 'סגור טופס' : 'הוסף תזכורת'}</span>
+          </ActionButton>
         </div>
 
         {showReminderForm && (
           <form
             onSubmit={handleSaveReminder}
-            className="mt-4 space-y-3 rounded-xl border border-slate-200 bg-slate-50 p-3.5"
+            className="mt-5 space-y-4 rounded-xl border border-slate-200 bg-slate-50 p-4"
           >
-            {remError && <p className="text-xs font-medium text-rose-700">{remError}</p>}
+            {remError && (
+              <ErrorAlert
+                message={remError.message}
+                guidance={remError.guidance}
+                onRetry={remError.canRetry ? saveReminder : undefined}
+                isRetrying={remSaving}
+                onDismiss={() => setRemError(null)}
+              />
+            )}
+
             <div>
-              <label htmlFor="rem-title" className="mb-1 block text-xs font-semibold text-slate-700">
-                נושא התזכורת
+              <label htmlFor="rem-title" className="mb-1.5 block text-xs font-semibold text-slate-700">
+                נושא התזכורת *
               </label>
               <input
                 id="rem-title"
@@ -270,19 +336,22 @@ export default function DashboardScreen({
                 placeholder="לדוגמה: חידוש ביטוח מקיף / החלפת צמיגים"
                 value={remTitle}
                 onChange={(e) => setRemTitle(e.target.value)}
-                className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus:border-sky-500 focus:outline-none"
+                disabled={remSaving}
+                className="h-11 w-full rounded-xl border border-slate-300 bg-white px-3.5 text-sm text-slate-900 focus:border-sky-500 focus:outline-none focus:ring-2 focus:ring-sky-500/20"
               />
             </div>
-            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
               <div>
-                <label htmlFor="rem-type" className="mb-1 block text-xs font-semibold text-slate-700">
+                <label htmlFor="rem-type" className="mb-1.5 block text-xs font-semibold text-slate-700">
                   סוג מעקב
                 </label>
                 <select
                   id="rem-type"
                   value={remType}
                   onChange={(e) => setRemType(e.target.value)}
-                  className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus:border-sky-500 focus:outline-none"
+                  disabled={remSaving}
+                  className="h-11 w-full rounded-xl border border-slate-300 bg-white px-3.5 text-sm text-slate-900 focus:border-sky-500 focus:outline-none focus:ring-2 focus:ring-sky-500/20"
                 >
                   <option value="date">לפי תאריך</option>
                   <option value="km">לפי קילומטראז׳</option>
@@ -290,21 +359,22 @@ export default function DashboardScreen({
               </div>
               {remType === 'date' ? (
                 <div>
-                  <label htmlFor="rem-date" className="mb-1 block text-xs font-semibold text-slate-700">
-                    תאריך יעד
+                  <label htmlFor="rem-date" className="mb-1.5 block text-xs font-semibold text-slate-700">
+                    תאריך יעד *
                   </label>
                   <input
                     id="rem-date"
                     type="date"
                     value={remDueDate}
                     onChange={(e) => setRemDueDate(e.target.value)}
-                    className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus:border-sky-500 focus:outline-none"
+                    disabled={remSaving}
+                    className="h-11 w-full rounded-xl border border-slate-300 bg-white px-3.5 text-sm text-slate-900 focus:border-sky-500 focus:outline-none focus:ring-2 focus:ring-sky-500/20"
                   />
                 </div>
               ) : (
                 <div>
-                  <label htmlFor="rem-km" className="mb-1 block text-xs font-semibold text-slate-700">
-                    יעד בק״מ
+                  <label htmlFor="rem-km" className="mb-1.5 block text-xs font-semibold text-slate-700">
+                    יעד בק״מ *
                   </label>
                   <input
                     id="rem-km"
@@ -312,38 +382,38 @@ export default function DashboardScreen({
                     placeholder={String(vehicle.odometer + 10000)}
                     value={remDueKm}
                     onChange={(e) => setRemDueKm(e.target.value)}
-                    className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus:border-sky-500 focus:outline-none"
+                    disabled={remSaving}
+                    className="h-11 w-full rounded-xl border border-slate-300 bg-white px-3.5 text-sm text-slate-900 focus:border-sky-500 focus:outline-none focus:ring-2 focus:ring-sky-500/20"
                   />
                 </div>
               )}
             </div>
-            <div className="flex justify-end gap-2">
-              <button
-                type="button"
+
+            <div className="flex flex-wrap justify-end gap-2.5 pt-1">
+              <ActionButton
+                variant="secondary"
                 disabled={remSaving}
-                onClick={() => setShowReminderForm(false)}
-                className="rounded-lg px-3 py-1.5 text-xs font-medium text-slate-600 hover:bg-slate-200/60 disabled:opacity-50"
+                onClick={() => {
+                  setShowReminderForm(false);
+                  setRemError(null);
+                }}
               >
                 ביטול
-              </button>
-              <button
-                type="submit"
-                disabled={remSaving}
-                className="inline-flex items-center gap-1.5 rounded-lg bg-sky-600 px-4 py-1.5 text-xs font-semibold text-white hover:bg-sky-700 disabled:opacity-70"
-              >
-                {remSaving && <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />}
-                <span>{remSaving ? 'מוסיף...' : 'הוסף תזכורת'}</span>
-              </button>
+              </ActionButton>
+              <ActionButton type="submit" variant="primary" disabled={remSaving}>
+                {remSaving && <Loader2 className="h-4 w-4 shrink-0 animate-spin" strokeWidth={2} aria-hidden="true" />}
+                <span>{remSaving ? 'מוסיף...' : 'שמור תזכורת'}</span>
+              </ActionButton>
             </div>
           </form>
         )}
 
-        <div className="mt-4 space-y-3">
+        <div className="mt-5 space-y-3.5">
           {reminders.length === 0 ? (
-            <div className="rounded-xl border border-dashed border-slate-200 bg-slate-50 p-5 text-center">
-              <CheckCircle2 className="mx-auto h-6 w-6 text-teal-600" aria-hidden="true" />
-              <p className="mt-1.5 text-sm font-semibold text-slate-700">אין התראות פתוחות כרגע</p>
-              <p className="text-xs text-slate-500">כל התזכורות לרכב זה טופלו.</p>
+            <div className="rounded-xl border border-dashed border-slate-200 bg-slate-50 p-6 text-center">
+              <CheckCircle2 className="mx-auto h-7 w-7 text-teal-600" strokeWidth={2} aria-hidden="true" />
+              <p className="mt-2 text-sm font-bold text-slate-700">אין התראות פתוחות כרגע</p>
+              <p className="mt-1 text-xs text-slate-500">כל התזכורות לרכב זה טופלו.</p>
             </div>
           ) : (
             reminders.map((rem) => {
@@ -365,16 +435,16 @@ export default function DashboardScreen({
               return (
                 <div
                   key={rem.id}
-                  className={`flex flex-col justify-between gap-3 rounded-xl border p-3.5 sm:flex-row sm:items-center ${urgencyStyles}`}
+                  className={`flex flex-col justify-between gap-3.5 rounded-xl border p-4 sm:flex-row sm:items-center ${urgencyStyles}`}
                 >
-                  <div className="space-y-1">
+                  <div className="space-y-1.5">
                     <div className="flex flex-wrap items-center gap-2">
                       {status.urgency === 'high' ? (
-                        <AlertTriangle className="h-4 w-4 shrink-0 text-rose-600" aria-hidden="true" />
+                        <AlertTriangle className="h-4 w-4 shrink-0 text-rose-600" strokeWidth={2} aria-hidden="true" />
                       ) : rem.type === 'date' ? (
-                        <Calendar className="h-4 w-4 shrink-0 text-amber-700" aria-hidden="true" />
+                        <Calendar className="h-4 w-4 shrink-0 text-amber-700" strokeWidth={2} aria-hidden="true" />
                       ) : (
-                        <Gauge className="h-4 w-4 shrink-0 text-sky-700" aria-hidden="true" />
+                        <Gauge className="h-4 w-4 shrink-0 text-sky-700" strokeWidth={2} aria-hidden="true" />
                       )}
                       <span className="text-sm font-bold text-slate-900">{rem.title}</span>
                       <span className={`rounded-full px-2.5 py-0.5 text-xs font-semibold ${badgeStyles}`}>
@@ -387,19 +457,19 @@ export default function DashboardScreen({
                     </p>
                   </div>
 
-                  <button
-                    type="button"
+                  <ActionButton
+                    variant="secondary"
                     disabled={completingReminderId === rem.id}
                     onClick={() => handleCompleteReminderClick(rem.id)}
-                    className="inline-flex shrink-0 items-center justify-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 shadow-2xs transition hover:border-teal-300 hover:bg-teal-50 hover:text-teal-800 disabled:opacity-60"
+                    className="shrink-0 hover:border-teal-300 hover:bg-teal-50 hover:text-teal-800"
                   >
                     {completingReminderId === rem.id ? (
-                      <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
+                      <Loader2 className="h-4 w-4 shrink-0 animate-spin" strokeWidth={2} aria-hidden="true" />
                     ) : (
-                      <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" />
+                      <CheckCircle2 className="h-4 w-4 shrink-0 text-teal-600" strokeWidth={2} aria-hidden="true" />
                     )}
                     <span>{completingReminderId === rem.id ? 'מעדכן...' : 'סמן כבוצע'}</span>
-                  </button>
+                  </ActionButton>
                 </div>
               );
             })
@@ -410,12 +480,12 @@ export default function DashboardScreen({
       {/* Annual Maintenance Expense Summary */}
       <section
         aria-label="סיכום הוצאות תחזוקה שנתי"
-        className="rounded-2xl border border-slate-200 bg-white p-5 shadow-xs"
+        className="rounded-2xl border border-slate-200 bg-white p-5 shadow-xs sm:p-6"
       >
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <div className="flex items-center gap-2">
-            <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-teal-50 text-teal-700">
-              <Coins className="h-5 w-5" aria-hidden="true" />
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="flex items-center gap-3">
+            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-teal-50 text-teal-700">
+              <Coins className="h-5 w-5" strokeWidth={2} aria-hidden="true" />
             </div>
             <div>
               <h3 className="text-base font-bold text-slate-900">
@@ -425,49 +495,45 @@ export default function DashboardScreen({
             </div>
           </div>
 
-          <button
-            type="button"
-            onClick={() => onNavigateTab('history')}
-            className="inline-flex items-center gap-1 text-xs font-semibold text-sky-700 hover:text-sky-800 hover:underline"
-          >
-            <TrendingUp className="h-3.5 w-3.5" aria-hidden="true" />
+          <ActionButton variant="ghost" onClick={() => onNavigateTab('history')}>
+            <TrendingUp className="h-4 w-4 shrink-0 text-sky-600" strokeWidth={2} aria-hidden="true" />
             <span>לכל הטיפולים</span>
-          </button>
+          </ActionButton>
         </div>
 
-        <div className="mt-4 grid grid-cols-3 gap-2.5 sm:gap-3">
-          <div className="rounded-xl border border-slate-100 bg-slate-50 p-3">
-            <p className="text-[11px] font-medium text-slate-500">סה״כ השנה</p>
-            <p className="mt-1 text-base font-extrabold text-slate-900 sm:text-xl">
+        <div className="mt-5 grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4">
+          <div className="col-span-2 rounded-xl border border-slate-200/80 bg-slate-50 p-3.5 sm:col-span-1">
+            <p className="text-xs font-medium text-slate-500">סה״כ השנה</p>
+            <p className="mt-1 text-lg font-extrabold text-slate-900 sm:text-xl">
               {formatCurrency(annualTotalCost)}
             </p>
           </div>
-          <div className="rounded-xl border border-slate-100 bg-slate-50 p-3">
-            <p className="text-[11px] font-medium text-slate-500">טיפולים השנה</p>
-            <p className="mt-1 text-base font-extrabold text-slate-900 sm:text-xl">
+          <div className="rounded-xl border border-slate-200/80 bg-slate-50 p-3.5">
+            <p className="text-xs font-medium text-slate-500">טיפולים השנה</p>
+            <p className="mt-1 text-lg font-extrabold text-slate-900 sm:text-xl">
               {annualTreatments.length}
             </p>
           </div>
-          <div className="rounded-xl border border-slate-100 bg-slate-50 p-3">
-            <p className="text-[11px] font-medium text-slate-500">ממוצע לטיפול</p>
-            <p className="mt-1 text-base font-extrabold text-slate-900 sm:text-xl">
+          <div className="rounded-xl border border-slate-200/80 bg-slate-50 p-3.5">
+            <p className="text-xs font-medium text-slate-500">ממוצע לטיפול</p>
+            <p className="mt-1 text-lg font-extrabold text-slate-900 sm:text-xl">
               {formatCurrency(averageCost)}
             </p>
           </div>
         </div>
 
-        <div className="mt-5 space-y-3">
+        <div className="mt-5 space-y-3.5">
           {categoryBreakdown.map(({ category, total, pct }) => {
             const style = CATEGORY_STYLES[category];
             return (
               <div key={category}>
-                <div className="mb-1 flex items-center justify-between text-xs">
+                <div className="mb-1.5 flex items-center justify-between text-xs">
                   <span className="font-semibold text-slate-700">{category}</span>
                   <span className="font-medium text-slate-600">
                     {formatCurrency(total)} ({pct}%)
                   </span>
                 </div>
-                <div className="h-2 w-full overflow-hidden rounded-full bg-slate-100">
+                <div className="h-2.5 w-full overflow-hidden rounded-full bg-slate-100">
                   <div
                     className={`h-full rounded-full transition-all duration-300 ${style.bar}`}
                     style={{ width: `${pct}%` }}

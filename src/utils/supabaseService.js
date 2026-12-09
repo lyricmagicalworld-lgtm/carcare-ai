@@ -4,17 +4,20 @@ import { supabase } from '../lib/supabaseClient';
  * Translate common Supabase/network error messages into clear Hebrew for the UI.
  */
 export function translateSupabaseError(error, fallback = 'אירעה שגיאה בתקשורת עם השרת. נסו שוב.') {
+  if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+    return 'אין חיבור לאינטרנט כרגע. בדקו את החיבור לרשת ונסו שוב.';
+  }
   if (!error) return fallback;
   const msg = String(error.message || error.error_description || error).toLowerCase();
 
   if (msg.includes('invalid login credentials')) {
-    return 'האימייל או הסיסמה אינם נכונים.';
+    return 'האימייל או הסיסמה אינם נכונים. בדקו את הפרטים ונסו שוב.';
   }
   if (msg.includes('email not confirmed')) {
-    return 'יש לאשר את כתובת האימייל לפני ההתחברות (בדקו את תיבת הדואר).';
+    return 'יש לאשר את כתובת האימייל לפני ההתחברות (בדקו את תיבת הדואר הנכנס או הספאם).';
   }
   if (msg.includes('user already registered') || msg.includes('already been registered')) {
-    return 'כתובת האימייל כבר רשומה במערכת. נסו להתחבר.';
+    return 'כתובת האימייל כבר רשומה במערכת. עברו ללשונית "התחברות".';
   }
   if (msg.includes('password should be at least') || msg.includes('weak password')) {
     return 'הסיסמה חייבת להכיל לפחות 6 תווים.';
@@ -22,14 +25,34 @@ export function translateSupabaseError(error, fallback = 'אירעה שגיאה 
   if (msg.includes('unable to validate email address') || msg.includes('invalid email')) {
     return 'כתובת האימייל שהוזנה אינה תקינה.';
   }
-  if (msg.includes('rate limit') || msg.includes('too many requests')) {
-    return 'בוצעו יותר מדי ניסיונות בזמן קצר. המתינו מעט ונסו שוב.';
+  if (msg.includes('jwt expired') || msg.includes('invalid jwt') || msg.includes('unauthorized')) {
+    return 'פג תוקף החיבור לחשבון. התנתקו והתחברו מחדש כדי להמשיך.';
   }
-  if (msg.includes('failed to fetch') || msg.includes('network')) {
+  if (msg.includes('rate limit') || msg.includes('too many requests') || msg.includes('429')) {
+    return 'בוצעו יותר מדי ניסיונות בזמן קצר. המתינו מספר שניות ונסו שוב.';
+  }
+  if (msg.includes('timeout') || msg.includes('timed out') || msg.includes('aborted')) {
+    return 'הבקשה ארכה זמן רב מדי. בדקו את החיבור לרשת ונסו שוב.';
+  }
+  if (
+    msg.includes('failed to fetch') ||
+    msg.includes('network') ||
+    msg.includes('functionsfetcherror') ||
+    msg.includes('load failed')
+  ) {
     return 'בעיית חיבור לרשת. בדקו את החיבור לאינטרנט ונסו שוב.';
   }
   if (msg.includes('row-level security') || msg.includes('permission denied')) {
     return 'אין הרשאה לבצע פעולה זו. ודאו שאתם מחוברים לחשבון.';
+  }
+  if (
+    msg.includes('502') ||
+    msg.includes('503') ||
+    msg.includes('504') ||
+    msg.includes('internal server error') ||
+    msg.includes('service unavailable')
+  ) {
+    return 'שרת השירות אינו זמין כרגע. נסו שוב בעוד מספר רגעים.';
   }
 
   return error.message ? `${fallback} (${error.message})` : fallback;
@@ -122,24 +145,43 @@ export async function fetchUserAppData(userId) {
 }
 
 export async function analyzeReceiptWithGemini(text, vehicle) {
-  const { data, error } = await supabase.functions.invoke('analyze-receipt', {
-    body: {
-      text,
-      vehicle: vehicle
-        ? {
-            name: vehicle.name,
-            makeModel: vehicle.makeModel,
-            year: vehicle.year,
-            odometer: vehicle.odometer,
-          }
-        : null,
-    },
-  });
+  if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+    throw new Error('אין חיבור לאינטרנט כרגע. בדקו את החיבור לרשת ונסו שוב.');
+  }
+
+  let invokeResult;
+  try {
+    invokeResult = await supabase.functions.invoke('analyze-receipt', {
+      body: {
+        text,
+        vehicle: vehicle
+          ? {
+              name: vehicle.name,
+              makeModel: vehicle.makeModel,
+              year: vehicle.year,
+              odometer: vehicle.odometer,
+            }
+          : null,
+      },
+    });
+  } catch (err) {
+    throw new Error(
+      translateSupabaseError(err, 'לא ניתן להתחבר לשרת הניתוח (analyze-receipt). נסו שוב.')
+    );
+  }
+
+  const { data, error } = invokeResult || {};
 
   if (error) {
     let serverMessage = '';
+    const status = error.context?.status;
+
     try {
-      if (error.context && typeof error.context.json === 'function') {
+      if (error.context && typeof error.context.clone === 'function') {
+        const cloned = error.context.clone();
+        const errBody = await cloned.json();
+        serverMessage = errBody?.error || '';
+      } else if (error.context && typeof error.context.json === 'function') {
         const errBody = await error.context.json();
         serverMessage = errBody?.error || '';
       }
@@ -151,18 +193,36 @@ export async function analyzeReceiptWithGemini(text, vehicle) {
       throw new Error(serverMessage);
     }
 
+    if (status === 401) {
+      throw new Error('פג תוקף ההתחברות או שאין הרשאה. התנתקו והתחברו מחדש ונסו שוב.');
+    }
+    if (status === 429) {
+      throw new Error('בוצעו יותר מדי בקשות ניתוח בזמן קצר. המתינו מספר שניות ונסו שוב.');
+    }
+    if (typeof status === 'number' && status >= 500) {
+      throw new Error('שרת הניתוח נתקל בתקלה זמנית. נסו שוב בעוד מספר רגעים.');
+    }
+
     const rawMsg = String(error.message || '').toLowerCase();
-    if (rawMsg.includes('failed to send a request') || rawMsg.includes('failed to fetch')) {
+    if (
+      rawMsg.includes('failed to send a request') ||
+      rawMsg.includes('failed to fetch') ||
+      rawMsg.includes('functionsfetcherror')
+    ) {
       throw new Error(
-        'לא ניתן להגיע לפונקציית השרת analyze-receipt. ודאו שהפונקציה נפרסה ב-Supabase ושיש חיבור אינטרנט תקין.'
+        'לא ניתן להגיע לפונקציית השרת analyze-receipt. בדקו את החיבור לאינטרנט או נסו שוב בעוד רגע.'
       );
     }
 
     throw new Error(translateSupabaseError(error, 'אירעה שגיאה בניתוח הטקסט מול Gemini AI.'));
   }
 
+  if (data && typeof data === 'object' && typeof data.error === 'string' && data.error) {
+    throw new Error(data.error);
+  }
+
   if (!data || typeof data !== 'object' || !data.what_was_done) {
-    throw new Error('התקבלה תשובה לא תקינה משרת הניתוח. נסו שוב.');
+    throw new Error('התקבלה תשובה חלקית או לא תקינה משרת הניתוח. נסו שוב.');
   }
 
   return data;

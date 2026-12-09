@@ -1,7 +1,8 @@
-import { useState } from 'react';
-import { Loader2, X } from 'lucide-react';
+import { useEffect, useState } from 'react';
+import { Loader2, Wrench, X } from 'lucide-react';
 import { TREATMENT_CATEGORIES } from '../data/seedData';
 import { translateSupabaseError } from '../utils/supabaseService';
+import { ActionButton, BackButton, ErrorAlert, IconButton } from './ui';
 
 export default function AddTreatmentModal({
   vehicle,
@@ -24,26 +25,55 @@ export default function AddTreatmentModal({
   );
   const [notes, setNotes] = useState(() => initialValues?.notes || '');
   const [isSaving, setIsSaving] = useState(false);
-  const [formError, setFormError] = useState('');
+  const [errorState, setErrorState] = useState(null); // { message, guidance, canRetry }
 
-  async function handleSubmit(e) {
-    e.preventDefault();
+  useEffect(() => {
+    function handleKeyDown(e) {
+      if (e.key === 'Escape' && !isSaving) {
+        onClose();
+      }
+    }
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [isSaving, onClose]);
+
+  async function saveTreatment() {
+    if (!date) {
+      setErrorState({
+        message: 'יש לבחור את תאריך הטיפול.',
+        guidance: 'בחרו תאריך בלוח השנה.',
+        canRetry: false,
+      });
+      return;
+    }
     if (!title.trim()) {
-      setFormError('יש להזין כותרת או סיכום לטיפול.');
+      setErrorState({
+        message: 'יש להזין כותרת או סיכום לטיפול.',
+        guidance: 'לדוגמה: טיפול 100,000 + החלפת מצתים.',
+        canRetry: false,
+      });
       return;
     }
     const parsedCost = Number(cost);
     const parsedOdometer = Number(odometer);
     if (cost === '' || Number.isNaN(parsedCost) || parsedCost < 0) {
-      setFormError('יש להזין עלות תקינה בש״ח.');
+      setErrorState({
+        message: 'יש להזין עלות תקינה בש״ח (0 ומעלה).',
+        guidance: 'הזינו את הסכום הכולל מהחשבונית.',
+        canRetry: false,
+      });
       return;
     }
-    if (Number.isNaN(parsedOdometer) || parsedOdometer < 0) {
-      setFormError('יש להזין קילומטראז׳ תקין.');
+    if (odometer.trim() === '' || Number.isNaN(parsedOdometer) || parsedOdometer < 0) {
+      setErrorState({
+        message: 'יש להזין קילומטראז׳ תקין.',
+        guidance: 'הזינו את מד האוץ בעת ביצוע הטיפול.',
+        canRetry: false,
+      });
       return;
     }
 
-    setFormError('');
+    setErrorState(null);
     setIsSaving(true);
     try {
       await onSubmitTreatment({
@@ -57,45 +87,77 @@ export default function AddTreatmentModal({
       });
       onClose();
     } catch (err) {
-      setFormError(translateSupabaseError(err, 'לא ניתן לשמור את הטיפול. נסו שוב.'));
+      setErrorState({
+        message: translateSupabaseError(err, 'לא ניתן לשמור את הטיפול כרגע.'),
+        guidance: 'בדקו את החיבור לאינטרנט ונסו שוב.',
+        canRetry: true,
+      });
     } finally {
       setIsSaving(false);
     }
   }
 
+  function handleSubmit(e) {
+    e.preventDefault();
+    saveTreatment();
+  }
+
   return (
     <div
-      className="fixed inset-0 z-50 flex items-end justify-center bg-slate-900/50 p-0 sm:items-center sm:p-4"
+      className="fixed inset-0 z-50 flex items-end justify-center bg-slate-900/50 p-0 backdrop-blur-[2px] sm:items-center sm:p-4"
       role="dialog"
       aria-modal="true"
       aria-labelledby="add-treatment-title"
+      onClick={(e) => {
+        if (e.target === e.currentTarget && !isSaving) onClose();
+      }}
     >
-      <div className="max-h-[90vh] w-full max-w-lg overflow-y-auto rounded-t-2xl bg-white p-5 shadow-xl sm:rounded-2xl">
-        <div className="flex items-center justify-between border-b border-slate-100 pb-3">
-          <h3 id="add-treatment-title" className="text-base font-bold text-slate-900">
-            הוספת טיפול חדש · {vehicle.name}
-          </h3>
-          <button
-            type="button"
+      <div className="max-h-[92vh] w-full max-w-lg overflow-y-auto rounded-t-2xl border border-slate-200 bg-white p-5 shadow-xl sm:rounded-2xl sm:p-6">
+        <div className="flex items-center justify-between gap-2 border-b border-slate-100 pb-4">
+          <div className="flex items-center gap-2.5">
+            <BackButton
+              variant="ghost"
+              label="חזרה"
+              onClick={onClose}
+              disabled={isSaving}
+              className="px-2.5"
+            />
+            <div className="flex items-center gap-2">
+              <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-sky-50 text-sky-600">
+                <Wrench className="h-4 w-4" strokeWidth={2} aria-hidden="true" />
+              </div>
+              <div>
+                <h3 id="add-treatment-title" className="text-base font-bold text-slate-900">
+                  הוספת טיפול חדש
+                </h3>
+                <p className="text-xs text-slate-500">{vehicle.name}</p>
+              </div>
+            </div>
+          </div>
+
+          <IconButton
             onClick={onClose}
             disabled={isSaving}
             aria-label="סגור טופס"
-            className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-100 hover:text-slate-700 disabled:opacity-50"
           >
-            <X className="h-5 w-5" />
-          </button>
+            <X className="h-5 w-5" strokeWidth={2} aria-hidden="true" />
+          </IconButton>
         </div>
 
-        <form onSubmit={handleSubmit} className="mt-4 space-y-3.5">
-          {formError && (
-            <p className="rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 text-xs font-medium text-rose-700">
-              {formError}
-            </p>
+        <form onSubmit={handleSubmit} className="mt-5 space-y-4">
+          {errorState && (
+            <ErrorAlert
+              message={errorState.message}
+              guidance={errorState.guidance}
+              onRetry={errorState.canRetry ? saveTreatment : undefined}
+              isRetrying={isSaving}
+              onDismiss={() => setErrorState(null)}
+            />
           )}
 
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+          <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2">
             <div>
-              <label htmlFor="tr-date" className="mb-1 block text-xs font-semibold text-slate-700">
+              <label htmlFor="tr-date" className="mb-1.5 block text-xs font-semibold text-slate-700">
                 תאריך *
               </label>
               <input
@@ -104,14 +166,14 @@ export default function AddTreatmentModal({
                 value={date}
                 onChange={(e) => setDate(e.target.value)}
                 disabled={isSaving}
-                className="w-full rounded-xl border border-slate-300 px-3 py-2.5 text-sm text-slate-900 focus:border-sky-500 focus:outline-none focus:ring-2 focus:ring-sky-500/20"
+                className="h-11 w-full rounded-xl border border-slate-300 px-3.5 text-sm text-slate-900 focus:border-sky-500 focus:outline-none focus:ring-2 focus:ring-sky-500/20 disabled:bg-slate-50"
               />
             </div>
 
             <div>
               <label
                 htmlFor="tr-category"
-                className="mb-1 block text-xs font-semibold text-slate-700"
+                className="mb-1.5 block text-xs font-semibold text-slate-700"
               >
                 קטגוריה *
               </label>
@@ -120,7 +182,7 @@ export default function AddTreatmentModal({
                 value={category}
                 onChange={(e) => setCategory(e.target.value)}
                 disabled={isSaving}
-                className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-sm text-slate-900 focus:border-sky-500 focus:outline-none focus:ring-2 focus:ring-sky-500/20"
+                className="h-11 w-full rounded-xl border border-slate-300 bg-white px-3.5 text-sm text-slate-900 focus:border-sky-500 focus:outline-none focus:ring-2 focus:ring-sky-500/20 disabled:bg-slate-50"
               >
                 {TREATMENT_CATEGORIES.map((cat) => (
                   <option key={cat} value={cat}>
@@ -132,7 +194,7 @@ export default function AddTreatmentModal({
           </div>
 
           <div>
-            <label htmlFor="tr-title" className="mb-1 block text-xs font-semibold text-slate-700">
+            <label htmlFor="tr-title" className="mb-1.5 block text-xs font-semibold text-slate-700">
               מה בוצע בטיפול (סיכום) *
             </label>
             <input
@@ -142,15 +204,15 @@ export default function AddTreatmentModal({
               value={title}
               onChange={(e) => setTitle(e.target.value)}
               disabled={isSaving}
-              className="w-full rounded-xl border border-slate-300 px-3 py-2.5 text-sm text-slate-900 focus:border-sky-500 focus:outline-none focus:ring-2 focus:ring-sky-500/20"
+              className="h-11 w-full rounded-xl border border-slate-300 px-3.5 text-sm text-slate-900 focus:border-sky-500 focus:outline-none focus:ring-2 focus:ring-sky-500/20 disabled:bg-slate-50"
             />
           </div>
 
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid grid-cols-2 gap-3.5">
             <div>
               <label
                 htmlFor="tr-odometer"
-                className="mb-1 block text-xs font-semibold text-slate-700"
+                className="mb-1.5 block text-xs font-semibold text-slate-700"
               >
                 קילומטראז׳ בטיפול *
               </label>
@@ -160,12 +222,12 @@ export default function AddTreatmentModal({
                 value={odometer}
                 onChange={(e) => setOdometer(e.target.value)}
                 disabled={isSaving}
-                className="w-full rounded-xl border border-slate-300 px-3 py-2.5 text-sm text-slate-900 focus:border-sky-500 focus:outline-none focus:ring-2 focus:ring-sky-500/20"
+                className="h-11 w-full rounded-xl border border-slate-300 px-3.5 text-sm text-slate-900 focus:border-sky-500 focus:outline-none focus:ring-2 focus:ring-sky-500/20 disabled:bg-slate-50"
               />
             </div>
 
             <div>
-              <label htmlFor="tr-cost" className="mb-1 block text-xs font-semibold text-slate-700">
+              <label htmlFor="tr-cost" className="mb-1.5 block text-xs font-semibold text-slate-700">
                 עלות (₪) *
               </label>
               <input
@@ -175,13 +237,13 @@ export default function AddTreatmentModal({
                 value={cost}
                 onChange={(e) => setCost(e.target.value)}
                 disabled={isSaving}
-                className="w-full rounded-xl border border-slate-300 px-3 py-2.5 text-sm text-slate-900 focus:border-sky-500 focus:outline-none focus:ring-2 focus:ring-sky-500/20"
+                className="h-11 w-full rounded-xl border border-slate-300 px-3.5 text-sm text-slate-900 focus:border-sky-500 focus:outline-none focus:ring-2 focus:ring-sky-500/20 disabled:bg-slate-50"
               />
             </div>
           </div>
 
           <div>
-            <label htmlFor="tr-notes" className="mb-1 block text-xs font-semibold text-slate-700">
+            <label htmlFor="tr-notes" className="mb-1.5 block text-xs font-semibold text-slate-700">
               טקסט חשבונית / שם מוסך והערות (אופציונלי)
             </label>
             <textarea
@@ -191,27 +253,26 @@ export default function AddTreatmentModal({
               value={notes}
               onChange={(e) => setNotes(e.target.value)}
               disabled={isSaving}
-              className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm text-slate-900 focus:border-sky-500 focus:outline-none focus:ring-2 focus:ring-sky-500/20"
+              className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm leading-relaxed text-slate-900 focus:border-sky-500 focus:outline-none focus:ring-2 focus:ring-sky-500/20 disabled:bg-slate-50"
             />
           </div>
 
-          <div className="flex items-center justify-end gap-2 pt-2">
-            <button
-              type="button"
+          <div className="flex flex-col-reverse gap-3 border-t border-slate-100 pt-4 sm:flex-row sm:justify-end">
+            <ActionButton
+              variant="secondary"
               onClick={onClose}
               disabled={isSaving}
-              className="rounded-xl border border-slate-200 px-4 py-2.5 text-sm font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-50"
             >
               ביטול
-            </button>
-            <button
+            </ActionButton>
+            <ActionButton
               type="submit"
+              variant="primary"
               disabled={isSaving}
-              className="inline-flex items-center gap-2 rounded-xl bg-sky-600 px-5 py-2.5 text-sm font-semibold text-white shadow-sm hover:bg-sky-700 disabled:cursor-not-allowed disabled:opacity-70"
             >
-              {isSaving && <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />}
+              {isSaving && <Loader2 className="h-4 w-4 shrink-0 animate-spin" strokeWidth={2} aria-hidden="true" />}
               <span>{isSaving ? 'שומר...' : 'שמור טיפול'}</span>
-            </button>
+            </ActionButton>
           </div>
         </form>
       </div>

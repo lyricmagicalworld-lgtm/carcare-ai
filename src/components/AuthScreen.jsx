@@ -1,36 +1,46 @@
 import { useState } from 'react';
-import { Car, Loader2, Lock, Mail, CheckCircle2, AlertCircle } from 'lucide-react';
+import { Car, CheckCircle2, Loader2, Lock, Mail } from 'lucide-react';
 import { supabase } from '../lib/supabaseClient';
 import { translateSupabaseError } from '../utils/supabaseService';
+import { ActionButton, ErrorAlert } from './ui';
 
-export default function AuthScreen() {
+const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+export default function AuthScreen({ initialError = '', onRetrySession }) {
   const [mode, setMode] = useState('login'); // 'login' | 'signup'
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
-  const [error, setError] = useState('');
+  const [errorState, setErrorState] = useState(null); // { message, guidance, canRetry }
   const [infoMessage, setInfoMessage] = useState('');
 
   const isSignup = mode === 'signup';
 
   function handleModeSwitch(nextMode) {
     setMode(nextMode);
-    setError('');
+    setErrorState(null);
     setInfoMessage('');
   }
 
-  async function handleSubmit(e) {
-    e.preventDefault();
+  async function submitCredentials() {
     const trimmedEmail = email.trim();
-    setError('');
+    setErrorState(null);
     setInfoMessage('');
 
-    if (!trimmedEmail) {
-      setError('יש להזין כתובת אימייל.');
+    if (!trimmedEmail || !EMAIL_PATTERN.test(trimmedEmail)) {
+      setErrorState({
+        message: 'יש להזין כתובת אימייל תקינה.',
+        guidance: 'לדוגמה: name@example.com',
+        canRetry: false,
+      });
       return;
     }
     if (!password || password.length < 6) {
-      setError('הסיסמה חייבת להכיל לפחות 6 תווים.');
+      setErrorState({
+        message: 'הסיסמה חייבת להכיל לפחות 6 תווים.',
+        guidance: 'בדקו שהזנתם סיסמה מלאה ללא רווחים מיותרים.',
+        canRetry: false,
+      });
       return;
     }
 
@@ -46,7 +56,7 @@ export default function AuthScreen() {
         // If email confirmation is enabled in Supabase, session will be null until confirmed.
         if (data?.user && !data?.session) {
           setInfoMessage(
-            'החשבון נוצר! נשלח אליך מייל אימות. לאחר אישור הכתובת ניתן להתחבר כאן.'
+            'החשבון נוצר בהצלחה! נשלח אליך מייל אימות. לאחר אישור הכתובת ניתן להתחבר כאן.'
           );
           setMode('login');
           setPassword('');
@@ -59,28 +69,45 @@ export default function AuthScreen() {
         if (signInError) throw signInError;
       }
     } catch (err) {
-      setError(
-        translateSupabaseError(
-          err,
-          isSignup ? 'לא ניתן להשלים את ההרשמה כרגע.' : 'לא ניתן להתחבר כרגע.'
-        )
+      const translated = translateSupabaseError(
+        err,
+        isSignup ? 'לא ניתן להשלים את ההרשמה כרגע.' : 'לא ניתן להתחבר כרגע.'
       );
+      setErrorState({
+        message: translated,
+        guidance: isSignup
+          ? 'ודאו שהאימייל תקין ושיש חיבור אינטרנט פעיל, ונסו שוב.'
+          : 'בדקו את האימייל והסיסמה או עברו ללשונית "הרשמה" ליצירת חשבון חדש.',
+        canRetry: true,
+      });
     } finally {
       setIsSubmitting(false);
     }
   }
 
+  function handleSubmit(e) {
+    e.preventDefault();
+    submitCredentials();
+  }
+
+  const activeError = errorState || (initialError ? {
+    message: initialError,
+    guidance: 'בדקו את החיבור לאינטרנט ונסו לטעון מחדש את מצב ההתחברות.',
+    canRetry: Boolean(onRetrySession),
+    isSessionError: true,
+  } : null);
+
   return (
     <div
       dir="rtl"
-      className="flex min-h-screen flex-col items-center justify-center bg-slate-50 px-4 py-8"
+      className="flex min-h-screen flex-col items-center justify-center bg-slate-50 px-4 py-8 sm:px-6"
     >
       <div className="w-full max-w-md overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
         {/* Brand Header */}
-        <div className="bg-gradient-to-l from-sky-600 to-teal-600 px-6 py-6 text-white">
+        <div className="bg-gradient-to-l from-sky-600 to-teal-600 px-6 py-6 text-white sm:px-7">
           <div className="flex items-center gap-3">
-            <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-white/15 text-white backdrop-blur-xs">
-              <Car className="h-6 w-6" aria-hidden="true" />
+            <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-white/15 text-white backdrop-blur-xs">
+              <Car className="h-6 w-6" strokeWidth={2} aria-hidden="true" />
             </div>
             <div>
               <h1 className="text-xl font-extrabold leading-tight">CarCare AI</h1>
@@ -93,11 +120,11 @@ export default function AuthScreen() {
         </div>
 
         {/* Mode Switch Tabs */}
-        <div className="grid grid-cols-2 border-b border-slate-100 bg-slate-50/70 p-1.5">
+        <div className="grid grid-cols-2 gap-1.5 border-b border-slate-100 bg-slate-50 p-2">
           <button
             type="button"
             onClick={() => handleModeSwitch('login')}
-            className={`rounded-xl py-2 text-sm font-bold transition ${
+            className={`h-10 rounded-xl text-sm font-bold transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 ${
               !isSignup
                 ? 'bg-white text-sky-700 shadow-xs'
                 : 'text-slate-600 hover:text-slate-900'
@@ -108,7 +135,7 @@ export default function AuthScreen() {
           <button
             type="button"
             onClick={() => handleModeSwitch('signup')}
-            className={`rounded-xl py-2 text-sm font-bold transition ${
+            className={`h-10 rounded-xl text-sm font-bold transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 ${
               isSignup
                 ? 'bg-white text-sky-700 shadow-xs'
                 : 'text-slate-600 hover:text-slate-900'
@@ -118,23 +145,33 @@ export default function AuthScreen() {
           </button>
         </div>
 
-        <form onSubmit={handleSubmit} className="space-y-4 p-6">
-          {error && (
-            <div
-              role="alert"
-              className="flex items-start gap-2 rounded-xl border border-rose-200 bg-rose-50 px-3.5 py-2.5 text-xs font-medium text-rose-800"
-            >
-              <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-rose-600" aria-hidden="true" />
-              <span>{error}</span>
-            </div>
+        <form onSubmit={handleSubmit} className="space-y-5 p-6 sm:p-7" noValidate>
+          {activeError && (
+            <ErrorAlert
+              message={activeError.message}
+              guidance={activeError.guidance}
+              onRetry={
+                activeError.canRetry
+                  ? activeError.isSessionError
+                    ? onRetrySession
+                    : submitCredentials
+                  : undefined
+              }
+              isRetrying={isSubmitting}
+              onDismiss={errorState ? () => setErrorState(null) : undefined}
+            />
           )}
 
           {infoMessage && (
             <div
               role="status"
-              className="flex items-start gap-2 rounded-xl border border-teal-200 bg-teal-50 px-3.5 py-2.5 text-xs font-medium text-teal-800"
+              className="flex items-start gap-2.5 rounded-xl border border-teal-200 bg-teal-50 p-3.5 text-xs font-medium leading-relaxed text-teal-800"
             >
-              <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-teal-600" aria-hidden="true" />
+              <CheckCircle2
+                className="mt-0.5 h-4 w-4 shrink-0 text-teal-600"
+                strokeWidth={2}
+                aria-hidden="true"
+              />
               <span>{infoMessage}</span>
             </div>
           )}
@@ -145,7 +182,8 @@ export default function AuthScreen() {
             </label>
             <div className="relative">
               <Mail
-                className="pointer-events-none absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400"
+                className="pointer-events-none absolute right-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400"
+                strokeWidth={2}
                 aria-hidden="true"
               />
               <input
@@ -157,7 +195,7 @@ export default function AuthScreen() {
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
                 disabled={isSubmitting}
-                className="w-full rounded-xl border border-slate-300 bg-white py-2.5 pr-10 pl-3 text-left text-sm text-slate-900 focus:border-sky-500 focus:outline-none focus:ring-2 focus:ring-sky-500/20 disabled:bg-slate-50"
+                className="h-11 w-full rounded-xl border border-slate-300 bg-white pr-10 pl-3.5 text-left text-sm text-slate-900 focus:border-sky-500 focus:outline-none focus:ring-2 focus:ring-sky-500/20 disabled:bg-slate-50"
               />
             </div>
           </div>
@@ -168,7 +206,8 @@ export default function AuthScreen() {
             </label>
             <div className="relative">
               <Lock
-                className="pointer-events-none absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400"
+                className="pointer-events-none absolute right-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400"
+                strokeWidth={2}
                 aria-hidden="true"
               />
               <input
@@ -180,25 +219,21 @@ export default function AuthScreen() {
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
                 disabled={isSubmitting}
-                className="w-full rounded-xl border border-slate-300 bg-white py-2.5 pr-10 pl-3 text-left text-sm text-slate-900 focus:border-sky-500 focus:outline-none focus:ring-2 focus:ring-sky-500/20 disabled:bg-slate-50"
+                className="h-11 w-full rounded-xl border border-slate-300 bg-white pr-10 pl-3.5 text-left text-sm text-slate-900 focus:border-sky-500 focus:outline-none focus:ring-2 focus:ring-sky-500/20 disabled:bg-slate-50"
               />
             </div>
           </div>
 
-          <button
-            type="submit"
-            disabled={isSubmitting}
-            className="flex w-full items-center justify-center gap-2 rounded-xl bg-sky-600 px-4 py-2.5 text-sm font-bold text-white shadow-sm transition hover:bg-sky-700 focus:outline-none focus:ring-2 focus:ring-sky-500 focus:ring-offset-1 disabled:cursor-not-allowed disabled:opacity-70"
-          >
+          <ActionButton type="submit" variant="primary" fullWidth disabled={isSubmitting}>
             {isSubmitting ? (
               <>
-                <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
+                <Loader2 className="h-4 w-4 shrink-0 animate-spin" strokeWidth={2} aria-hidden="true" />
                 <span>{isSignup ? 'יוצר חשבון...' : 'מתחבר...'}</span>
               </>
             ) : (
               <span>{isSignup ? 'צור חשבון חדש' : 'התחבר'}</span>
             )}
-          </button>
+          </ActionButton>
         </form>
       </div>
     </div>
