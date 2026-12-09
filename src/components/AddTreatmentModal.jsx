@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
-import { Loader2, Wrench, X } from 'lucide-react';
+import { AlertCircle, Loader2, Wrench, X } from 'lucide-react';
 import { TREATMENT_CATEGORIES } from '../data/seedData';
+import { formatKm } from '../utils/formatters';
 import { translateSupabaseError } from '../utils/supabaseService';
 import { ActionButton, BackButton, ErrorAlert, IconButton } from './ui';
 
@@ -25,7 +26,8 @@ export default function AddTreatmentModal({
   );
   const [notes, setNotes] = useState(() => initialValues?.notes || '');
   const [isSaving, setIsSaving] = useState(false);
-  const [errorState, setErrorState] = useState(null); // { message, guidance, canRetry }
+  const [fieldErrors, setFieldErrors] = useState({});
+  const [submitError, setSubmitError] = useState(null); // { message, guidance }
 
   useEffect(() => {
     function handleKeyDown(e) {
@@ -37,43 +39,55 @@ export default function AddTreatmentModal({
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [isSaving, onClose]);
 
-  async function saveTreatment() {
-    if (!date) {
-      setErrorState({
-        message: 'יש לבחור את תאריך הטיפול.',
-        guidance: 'בחרו תאריך בלוח השנה.',
-        canRetry: false,
-      });
-      return;
-    }
-    if (!title.trim()) {
-      setErrorState({
-        message: 'יש להזין כותרת או סיכום לטיפול.',
-        guidance: 'לדוגמה: טיפול 100,000 + החלפת מצתים.',
-        canRetry: false,
-      });
-      return;
-    }
+  function clearFieldError(field) {
+    setFieldErrors((prev) => {
+      if (!prev[field]) return prev;
+      const next = { ...prev };
+      delete next[field];
+      return next;
+    });
+  }
+
+  function validateFields() {
+    const errors = {};
     const parsedCost = Number(cost);
     const parsedOdometer = Number(odometer);
-    if (cost === '' || Number.isNaN(parsedCost) || parsedCost < 0) {
-      setErrorState({
-        message: 'יש להזין עלות תקינה בש״ח (0 ומעלה).',
-        guidance: 'הזינו את הסכום הכולל מהחשבונית.',
-        canRetry: false,
-      });
-      return;
+
+    if (!date) {
+      errors.date = 'יש לבחור את תאריך הטיפול.';
     }
-    if (odometer.trim() === '' || Number.isNaN(parsedOdometer) || parsedOdometer < 0) {
-      setErrorState({
-        message: 'יש להזין קילומטראז׳ תקין.',
-        guidance: 'הזינו את מד האוץ בעת ביצוע הטיפול.',
-        canRetry: false,
-      });
+
+    if (!title.trim()) {
+      errors.title = 'יש להזין כותרת או סיכום לטיפול.';
+    }
+
+    if (odometer.trim() === '' || Number.isNaN(parsedOdometer)) {
+      errors.odometer = 'יש להזין מספר קילומטרים תקין.';
+    } else if (parsedOdometer < vehicle.odometer) {
+      errors.odometer = `הקילומטראז׳ שהוזן נמוך מהקילומטראז׳ הנוכחי של הרכב (${formatKm(vehicle.odometer)}).`;
+    } else if (parsedOdometer > 1500000) {
+      errors.odometer = 'יש להזין קילומטראז׳ תקין (עד 1,500,000 ק״מ).';
+    }
+
+    if (String(cost).trim() === '' || Number.isNaN(parsedCost)) {
+      errors.cost = 'יש להזין עלות תקינה בש״ח.';
+    } else if (parsedCost < 0) {
+      errors.cost = 'לא ניתן להזין עלות שלילית. יש להזין סכום מ-0 ש״ח ומעלה.';
+    }
+
+    setFieldErrors(errors);
+    return Object.keys(errors).length === 0;
+  }
+
+  async function saveTreatment() {
+    setSubmitError(null);
+    if (!validateFields()) {
       return;
     }
 
-    setErrorState(null);
+    const parsedCost = Number(cost);
+    const parsedOdometer = Number(odometer);
+
     setIsSaving(true);
     try {
       await onSubmitTreatment({
@@ -87,10 +101,9 @@ export default function AddTreatmentModal({
       });
       onClose();
     } catch (err) {
-      setErrorState({
+      setSubmitError({
         message: translateSupabaseError(err, 'לא ניתן לשמור את הטיפול כרגע.'),
         guidance: 'בדקו את החיבור לאינטרנט ונסו שוב.',
-        canRetry: true,
       });
     } finally {
       setIsSaving(false);
@@ -101,6 +114,13 @@ export default function AddTreatmentModal({
     e.preventDefault();
     saveTreatment();
   }
+
+  const inputBaseClass =
+    'h-11 w-full rounded-xl border px-3.5 text-sm text-slate-900 focus:outline-none focus:ring-2 disabled:bg-slate-50';
+  const inputNormalClass =
+    'border-slate-300 bg-white focus:border-sky-500 focus:ring-sky-500/20';
+  const inputErrorClass =
+    'border-rose-400 bg-rose-50/40 focus:border-rose-500 focus:ring-rose-500/20';
 
   return (
     <div
@@ -144,14 +164,14 @@ export default function AddTreatmentModal({
           </IconButton>
         </div>
 
-        <form onSubmit={handleSubmit} className="mt-5 space-y-4">
-          {errorState && (
+        <form onSubmit={handleSubmit} noValidate className="mt-5 space-y-4">
+          {submitError && (
             <ErrorAlert
-              message={errorState.message}
-              guidance={errorState.guidance}
-              onRetry={errorState.canRetry ? saveTreatment : undefined}
+              message={submitError.message}
+              guidance={submitError.guidance}
+              onRetry={saveTreatment}
               isRetrying={isSaving}
-              onDismiss={() => setErrorState(null)}
+              onDismiss={() => setSubmitError(null)}
             />
           )}
 
@@ -164,10 +184,21 @@ export default function AddTreatmentModal({
                 id="tr-date"
                 type="date"
                 value={date}
-                onChange={(e) => setDate(e.target.value)}
+                onChange={(e) => {
+                  setDate(e.target.value);
+                  clearFieldError('date');
+                }}
                 disabled={isSaving}
-                className="h-11 w-full rounded-xl border border-slate-300 px-3.5 text-sm text-slate-900 focus:border-sky-500 focus:outline-none focus:ring-2 focus:ring-sky-500/20 disabled:bg-slate-50"
+                aria-invalid={Boolean(fieldErrors.date)}
+                aria-describedby={fieldErrors.date ? 'tr-date-error' : undefined}
+                className={`${inputBaseClass} ${fieldErrors.date ? inputErrorClass : inputNormalClass}`}
               />
+              {fieldErrors.date && (
+                <p id="tr-date-error" role="alert" className="mt-1.5 flex items-start gap-1.5 text-xs font-medium text-rose-700">
+                  <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-rose-600" strokeWidth={2} aria-hidden="true" />
+                  <span>{fieldErrors.date}</span>
+                </p>
+              )}
             </div>
 
             <div>
@@ -182,7 +213,7 @@ export default function AddTreatmentModal({
                 value={category}
                 onChange={(e) => setCategory(e.target.value)}
                 disabled={isSaving}
-                className="h-11 w-full rounded-xl border border-slate-300 bg-white px-3.5 text-sm text-slate-900 focus:border-sky-500 focus:outline-none focus:ring-2 focus:ring-sky-500/20 disabled:bg-slate-50"
+                className={`${inputBaseClass} ${inputNormalClass}`}
               >
                 {TREATMENT_CATEGORIES.map((cat) => (
                   <option key={cat} value={cat}>
@@ -202,13 +233,24 @@ export default function AddTreatmentModal({
               type="text"
               placeholder="לדוגמה: טיפול 100,000 + החלפת מצתים"
               value={title}
-              onChange={(e) => setTitle(e.target.value)}
+              onChange={(e) => {
+                setTitle(e.target.value);
+                clearFieldError('title');
+              }}
               disabled={isSaving}
-              className="h-11 w-full rounded-xl border border-slate-300 px-3.5 text-sm text-slate-900 focus:border-sky-500 focus:outline-none focus:ring-2 focus:ring-sky-500/20 disabled:bg-slate-50"
+              aria-invalid={Boolean(fieldErrors.title)}
+              aria-describedby={fieldErrors.title ? 'tr-title-error' : undefined}
+              className={`${inputBaseClass} ${fieldErrors.title ? inputErrorClass : inputNormalClass}`}
             />
+            {fieldErrors.title && (
+              <p id="tr-title-error" role="alert" className="mt-1.5 flex items-start gap-1.5 text-xs font-medium text-rose-700">
+                <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-rose-600" strokeWidth={2} aria-hidden="true" />
+                <span>{fieldErrors.title}</span>
+              </p>
+            )}
           </div>
 
-          <div className="grid grid-cols-2 gap-3.5">
+          <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2">
             <div>
               <label
                 htmlFor="tr-odometer"
@@ -219,11 +261,27 @@ export default function AddTreatmentModal({
               <input
                 id="tr-odometer"
                 type="number"
+                min={vehicle.odometer}
                 value={odometer}
-                onChange={(e) => setOdometer(e.target.value)}
+                onChange={(e) => {
+                  setOdometer(e.target.value);
+                  clearFieldError('odometer');
+                }}
                 disabled={isSaving}
-                className="h-11 w-full rounded-xl border border-slate-300 px-3.5 text-sm text-slate-900 focus:border-sky-500 focus:outline-none focus:ring-2 focus:ring-sky-500/20 disabled:bg-slate-50"
+                aria-invalid={Boolean(fieldErrors.odometer)}
+                aria-describedby={fieldErrors.odometer ? 'tr-odometer-error' : 'tr-odometer-hint'}
+                className={`${inputBaseClass} ${fieldErrors.odometer ? inputErrorClass : inputNormalClass}`}
               />
+              {fieldErrors.odometer ? (
+                <p id="tr-odometer-error" role="alert" className="mt-1.5 flex items-start gap-1.5 text-xs font-medium text-rose-700">
+                  <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-rose-600" strokeWidth={2} aria-hidden="true" />
+                  <span>{fieldErrors.odometer}</span>
+                </p>
+              ) : (
+                <p id="tr-odometer-hint" className="mt-1.5 text-xs text-slate-500">
+                  נוכחי: {formatKm(vehicle.odometer)} (ערך גבוה יותר יעדכן את הרכב)
+                </p>
+              )}
             </div>
 
             <div>
@@ -233,12 +291,24 @@ export default function AddTreatmentModal({
               <input
                 id="tr-cost"
                 type="number"
+                min="0"
                 placeholder="950"
                 value={cost}
-                onChange={(e) => setCost(e.target.value)}
+                onChange={(e) => {
+                  setCost(e.target.value);
+                  clearFieldError('cost');
+                }}
                 disabled={isSaving}
-                className="h-11 w-full rounded-xl border border-slate-300 px-3.5 text-sm text-slate-900 focus:border-sky-500 focus:outline-none focus:ring-2 focus:ring-sky-500/20 disabled:bg-slate-50"
+                aria-invalid={Boolean(fieldErrors.cost)}
+                aria-describedby={fieldErrors.cost ? 'tr-cost-error' : undefined}
+                className={`${inputBaseClass} ${fieldErrors.cost ? inputErrorClass : inputNormalClass}`}
               />
+              {fieldErrors.cost && (
+                <p id="tr-cost-error" role="alert" className="mt-1.5 flex items-start gap-1.5 text-xs font-medium text-rose-700">
+                  <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-rose-600" strokeWidth={2} aria-hidden="true" />
+                  <span>{fieldErrors.cost}</span>
+                </p>
+              )}
             </div>
           </div>
 
@@ -253,7 +323,7 @@ export default function AddTreatmentModal({
               value={notes}
               onChange={(e) => setNotes(e.target.value)}
               disabled={isSaving}
-              className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm leading-relaxed text-slate-900 focus:border-sky-500 focus:outline-none focus:ring-2 focus:ring-sky-500/20 disabled:bg-slate-50"
+              className="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm leading-relaxed text-slate-900 focus:border-sky-500 focus:outline-none focus:ring-2 focus:ring-sky-500/20 disabled:bg-slate-50"
             />
           </div>
 

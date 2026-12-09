@@ -46,6 +46,16 @@ export default function DashboardScreen({
   const [completingReminderId, setCompletingReminderId] = useState(null);
 
   const currentYear = CURRENT_YEAR;
+  const totalAllTimeCost = treatments.reduce((sum, item) => sum + (Number(item.cost) || 0), 0);
+  const totalTreatmentsCount = treatments.length;
+
+  const reminderStatuses = reminders.map((rem) => ({
+    reminder: rem,
+    status: getReminderStatus(rem, vehicle.odometer),
+  }));
+  const overdueReminders = reminderStatuses.filter((item) => item.status.urgency === 'high');
+  const upcomingReminders = reminderStatuses.filter((item) => item.status.urgency === 'medium');
+
   const annualTreatments = treatments.filter((t) => {
     const year = Number(String(t.date).slice(0, 4));
     return year === currentYear;
@@ -62,6 +72,13 @@ export default function DashboardScreen({
     const pct = annualTotalCost > 0 ? Math.round((total / annualTotalCost) * 100) : 0;
     return { category, total, pct };
   });
+
+  function scrollToReminders() {
+    const el = document.getElementById('upcoming-reminders');
+    if (el) {
+      el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+  }
 
   function openKmEditor() {
     setKmInput(String(vehicle.odometer));
@@ -170,6 +187,93 @@ export default function DashboardScreen({
 
   return (
     <div className="space-y-6">
+      {/* Compact Top KPI Summary Bar */}
+      <section aria-label="מדדי תחזוקה מרכזיים" className="grid grid-cols-1 gap-3 sm:grid-cols-3 sm:gap-4">
+        <div className="flex items-center gap-3.5 rounded-2xl border border-slate-200 bg-white p-4 shadow-xs">
+          <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-sky-50 text-sky-700">
+            <Coins className="h-5 w-5" strokeWidth={2} aria-hidden="true" />
+          </div>
+          <div className="min-w-0">
+            <p className="text-xs font-semibold text-slate-500">סך הוצאות מצטברות</p>
+            <p className="mt-0.5 truncate text-xl font-extrabold text-slate-900">
+              {formatCurrency(totalAllTimeCost)}
+            </p>
+          </div>
+        </div>
+
+        <div className="flex items-center gap-3.5 rounded-2xl border border-slate-200 bg-white p-4 shadow-xs">
+          <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-teal-50 text-teal-700">
+            <Wrench className="h-5 w-5" strokeWidth={2} aria-hidden="true" />
+          </div>
+          <div className="min-w-0">
+            <p className="text-xs font-semibold text-slate-500">טיפולים שתועדו</p>
+            <p className="mt-0.5 text-xl font-extrabold text-slate-900">
+              {totalTreatmentsCount}
+            </p>
+          </div>
+        </div>
+
+        {overdueReminders.length > 0 ? (
+          <button
+            type="button"
+            onClick={scrollToReminders}
+            className="flex items-center gap-3.5 rounded-2xl border border-rose-300 bg-rose-50 p-4 text-right shadow-xs transition hover:bg-rose-100/70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-500"
+          >
+            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-rose-100 text-rose-700">
+              <AlertTriangle className="h-5 w-5" strokeWidth={2} aria-hidden="true" />
+            </div>
+            <div className="min-w-0">
+              <p className="text-xs font-bold text-rose-800">
+                {overdueReminders.length === 1
+                  ? 'תזכורת שמועדה עבר'
+                  : `${overdueReminders.length} תזכורות שמועדן עבר`}
+              </p>
+              <p className="mt-0.5 truncate text-sm font-extrabold text-rose-950">
+                {overdueReminders[0].reminder.title}
+              </p>
+              <p className="truncate text-xs font-semibold text-rose-700">
+                {overdueReminders[0].status.label}
+              </p>
+            </div>
+          </button>
+        ) : upcomingReminders.length > 0 ? (
+          <button
+            type="button"
+            onClick={scrollToReminders}
+            className="flex items-center gap-3.5 rounded-2xl border border-amber-300 bg-amber-50 p-4 text-right shadow-xs transition hover:bg-amber-100/70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-500"
+          >
+            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-amber-100 text-amber-700">
+              <Bell className="h-5 w-5" strokeWidth={2} aria-hidden="true" />
+            </div>
+            <div className="min-w-0">
+              <p className="text-xs font-bold text-amber-800">
+                {upcomingReminders.length === 1
+                  ? 'תזכורת טיפול מתקרבת'
+                  : `${upcomingReminders.length} תזכורות מתקרבות`}
+              </p>
+              <p className="mt-0.5 truncate text-sm font-extrabold text-amber-950">
+                {upcomingReminders[0].reminder.title}
+              </p>
+              <p className="truncate text-xs font-semibold text-amber-800">
+                {upcomingReminders[0].status.label}
+              </p>
+            </div>
+          </button>
+        ) : (
+          <div className="flex items-center gap-3.5 rounded-2xl border border-teal-200 bg-teal-50/70 p-4 shadow-xs">
+            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-teal-100 text-teal-700">
+              <CheckCircle2 className="h-5 w-5" strokeWidth={2} aria-hidden="true" />
+            </div>
+            <div className="min-w-0">
+              <p className="text-xs font-semibold text-teal-800">סטטוס תזכורות</p>
+              <p className="mt-0.5 text-sm font-extrabold text-teal-950">
+                הכל תקין · אין התראות דחופות
+              </p>
+            </div>
+          </div>
+        )}
+      </section>
+
       {/* Vehicle Details Hero Card */}
       <section
         aria-label="פרטי רכב נוכחי"
@@ -285,8 +389,9 @@ export default function DashboardScreen({
 
       {/* Upcoming Reminders / Alerts */}
       <section
+        id="upcoming-reminders"
         aria-label="התראות ותזכורות קרובות"
-        className="rounded-2xl border border-slate-200 bg-white p-5 shadow-xs sm:p-6"
+        className="scroll-mt-24 rounded-2xl border border-slate-200 bg-white p-5 shadow-xs sm:p-6"
       >
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-3">
