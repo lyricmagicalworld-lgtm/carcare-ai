@@ -95,15 +95,17 @@ export default function AddVehicleModal({ isOpen, onClose, onAddVehicle }) {
     setLookupError('');
     setLookupSuccess('');
 
-    const cleanPlate = plate.replace(/-/g, '').trim();
-    if (!cleanPlate || !/^\d+$/.test(cleanPlate)) {
-      setLookupError('יש להזין מספר רישוי תקין (ספרות בלבד או עם מקפים) לפני השליפה.');
+    const cleanPlate = plate.replace(/[-\s]/g, '').trim();
+    if (!/^\d{7,8}$/.test(cleanPlate)) {
+      setLookupError('יש להזין מספר רישוי ישראלי תקין (7 או 8 ספרות, ניתן עם מקפים או רווחים).');
       return;
     }
 
-    const baseUrl =
-      import.meta.env.VITE_GOV_VEHICLE_API_URL ||
-      'https://data.gov.il/api/3/action/datastore_search';
+    const baseUrl = import.meta.env.VITE_GOV_VEHICLE_API_URL;
+    if (!baseUrl) {
+      setLookupError('כתובת ה-API של משרד התחבורה אינה מוגדרת בקובץ הסביבה.');
+      return;
+    }
     const params = new URLSearchParams({
       resource_id: GOV_VEHICLE_RESOURCE_ID,
       filters: JSON.stringify({ mispar_rechev: Number.parseInt(cleanPlate, 10) }),
@@ -334,7 +336,7 @@ export default function AddVehicleModal({ isOpen, onClose, onAddVehicle }) {
               ) : (
                 <Search className="h-4 w-4 shrink-0" strokeWidth={2} aria-hidden="true" />
               )}
-              <span>{isLookingUp ? 'שולף פרטים...' : 'שלוף פרטים לפי לוחית'}</span>
+              <span>{isLookingUp ? 'שולף נתונים...' : 'שלוף פרטים לפי לוחית'}</span>
             </ActionButton>
           </div>
           {lookupError && (
