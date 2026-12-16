@@ -1,9 +1,10 @@
 import { Suspense, lazy, useCallback, useEffect, useState } from 'react';
 import { Loader2 } from 'lucide-react';
+import Footer from './components/Footer';
 import Header from './components/Header';
 import LoadingFallback from './components/LoadingFallback';
 import MobileNav from './components/MobileNav';
-import { ErrorAlert } from './components/ui';
+import { ErrorAlert, StatusToast } from './components/ui';
 import { supabase } from './lib/supabaseClient';
 import {
   completeReminder,
@@ -17,6 +18,7 @@ import {
   updateVehicleOdometer,
 } from './utils/supabaseService';
 
+const AccessibilityModal = lazy(() => import('./components/AccessibilityModal'));
 const AddVehicleModal = lazy(() => import('./components/AddVehicleModal'));
 const AnalyzerScreen = lazy(() => import('./components/AnalyzerScreen'));
 const AuthScreen = lazy(() => import('./components/AuthScreen'));
@@ -37,12 +39,14 @@ export default function App() {
   const [dataLoading, setDataLoading] = useState(false);
   const [dataError, setDataError] = useState('');
   const [actionError, setActionError] = useState(null); // { message, guidance, onRetry }
+  const [statusMessage, setStatusMessage] = useState('');
   const [isRetryingAction, setIsRetryingAction] = useState(false);
   const [isSeedingDemo, setIsSeedingDemo] = useState(false);
   const [isSigningOut, setIsSigningOut] = useState(false);
 
   const [activeTab, setActiveTab] = useState('dashboard');
   const [isAddVehicleOpen, setIsAddVehicleOpen] = useState(false);
+  const [isAccessibilityOpen, setIsAccessibilityOpen] = useState(false);
 
   const loadUserData = useCallback(async (userId) => {
     setDataLoading(true);
@@ -148,6 +152,16 @@ export default function App() {
     ? reminders.filter((r) => r.vehicleId === activeVehicle.id && !r.isCompleted)
     : [];
 
+  const showSuccessToast = useCallback((message) => {
+    setStatusMessage(message);
+  }, []);
+
+  useEffect(() => {
+    if (!statusMessage) return undefined;
+    const timer = setTimeout(() => setStatusMessage(''), 4500);
+    return () => clearTimeout(timer);
+  }, [statusMessage]);
+
   function handleSelectVehicle(vehicleId) {
     setActiveVehicleId(vehicleId);
   }
@@ -207,6 +221,7 @@ export default function App() {
     const created = await createVehicle(userId, newVehicleData);
     setVehicles((prev) => [...prev, created]);
     setActiveVehicleId(created.id);
+    showSuccessToast(`הרכב "${created.nickname || `${created.make} ${created.model}`}" נוסף בהצלחה.`);
   }
 
   async function handleUpdateOdometer(vehicleId, newOdometer) {
@@ -214,6 +229,7 @@ export default function App() {
     setActionError(null);
     const updated = await updateVehicleOdometer(userId, vehicleId, newOdometer);
     setVehicles((prev) => prev.map((v) => (v.id === vehicleId ? updated : v)));
+    showSuccessToast('מד האוץ עודכן בהצלחה.');
   }
 
   async function handleAddTreatment(newTreatmentData) {
@@ -221,6 +237,7 @@ export default function App() {
     setActionError(null);
     const created = await createMaintenanceLog(userId, newTreatmentData);
     setTreatments((prev) => [created, ...prev]);
+    showSuccessToast('הטיפול נשמר בהיסטוריית הרכב.');
 
     const targetVehicle = vehicles.find((v) => v.id === created.vehicleId);
     if (targetVehicle && created.odometer > targetVehicle.odometer) {
@@ -249,6 +266,7 @@ export default function App() {
     try {
       await deleteMaintenanceLog(userId, treatmentId);
       setTreatments((prev) => prev.filter((t) => t.id !== treatmentId));
+      showSuccessToast('רשומת הטיפול נמחקה בהצלחה.');
     } catch (err) {
       setActionError({
         message: translateSupabaseError(err, 'לא ניתן למחוק את רשומת הטיפול.'),
@@ -263,6 +281,7 @@ export default function App() {
     setActionError(null);
     const created = await createReminder(userId, newReminderData);
     setReminders((prev) => [created, ...prev]);
+    showSuccessToast('התזכורת נוספה בהצלחה.');
   }
 
   async function handleCompleteReminder(reminderId) {
@@ -271,6 +290,7 @@ export default function App() {
     try {
       await completeReminder(userId, reminderId);
       setReminders((prev) => prev.filter((r) => r.id !== reminderId));
+      showSuccessToast('התזכורת סומנה כבוצעה והוסרה מהרשימה.');
     } catch (err) {
       setActionError({
         message: translateSupabaseError(err, 'לא ניתן לסמן את התזכורת כבוצעה.'),
@@ -280,20 +300,49 @@ export default function App() {
     }
   }
 
+  const accessibilityModalNode = isAccessibilityOpen && (
+    <Suspense fallback={<LoadingFallback variant="modal" message="טוען הצהרת נגישות..." />}>
+      <AccessibilityModal
+        isOpen={isAccessibilityOpen}
+        onClose={() => setIsAccessibilityOpen(false)}
+      />
+    </Suspense>
+  );
+
   if (authLoading) {
     return <LoadingFallback variant="fullscreen" message="טוען את CarCare AI..." />;
   }
 
   if (!session) {
     return (
-      <Suspense fallback={<LoadingFallback variant="fullscreen" message="טוען מסך התחברות..." />}>
-        <AuthScreen initialError={sessionError} onRetrySession={checkSession} />
-      </Suspense>
+      <>
+        <a
+          href="#main-content"
+          className="sr-only focus:not-sr-only focus:fixed focus:start-4 focus:top-4 focus:z-50 focus:rounded-xl focus:bg-sky-700 focus:px-4 focus:py-2.5 focus:text-sm focus:font-bold focus:text-white focus:shadow-lg"
+        >
+          דלג לתוכן הראשי
+        </a>
+        <Suspense fallback={<LoadingFallback variant="fullscreen" message="טוען מסך התחברות..." />}>
+          <AuthScreen
+            initialError={sessionError}
+            onRetrySession={checkSession}
+            onOpenAccessibility={() => setIsAccessibilityOpen(true)}
+          />
+        </Suspense>
+        {accessibilityModalNode}
+      </>
     );
   }
 
   return (
-    <div dir="rtl" className="min-h-screen bg-slate-50 pb-28 md:pb-12">
+    <div dir="rtl" className="flex min-h-screen flex-col bg-slate-50">
+      <a
+        href="#main-content"
+        className="sr-only focus:not-sr-only focus:fixed focus:start-4 focus:top-4 focus:z-50 focus:rounded-xl focus:bg-sky-700 focus:px-4 focus:py-2.5 focus:text-sm focus:font-bold focus:text-white focus:shadow-lg"
+      >
+        דלג לתוכן הראשי
+      </a>
+
       <Header
         activeTab={activeTab}
         onTabChange={setActiveTab}
@@ -306,7 +355,11 @@ export default function App() {
         isSigningOut={isSigningOut}
       />
 
-      <main className="mx-auto max-w-4xl px-4 py-6 sm:px-6 sm:py-8">
+      <main
+        id="main-content"
+        tabIndex={-1}
+        className="mx-auto w-full max-w-4xl flex-1 px-4 py-6 focus:outline-none sm:px-6 sm:py-8"
+      >
         {actionError && (
           <div className="mb-6">
             <ErrorAlert
@@ -321,9 +374,9 @@ export default function App() {
 
         {dataLoading ? (
           <div className="flex flex-col items-center justify-center rounded-2xl border border-slate-200 bg-white py-16 text-center shadow-xs">
-            <Loader2 className="h-8 w-8 animate-spin text-sky-600" strokeWidth={2} aria-hidden="true" />
-            <p className="mt-3 text-sm font-semibold text-slate-700">טוען נתונים מהענן...</p>
-            <p className="mt-1 text-xs text-slate-500">מביא את הרכבים, הטיפולים והתזכורות שלך</p>
+            <Loader2 className="h-8 w-8 animate-spin text-sky-700" strokeWidth={2} aria-hidden="true" />
+            <p className="mt-3 text-sm font-semibold text-slate-800">טוען נתונים מהענן...</p>
+            <p className="mt-1 text-xs font-medium text-slate-600">מביא את הרכבים, הטיפולים והתזכורות שלך</p>
           </div>
         ) : dataError ? (
           <ErrorAlert
@@ -377,6 +430,11 @@ export default function App() {
         )}
       </main>
 
+      <Footer
+        onOpenAccessibility={() => setIsAccessibilityOpen(true)}
+        className={activeVehicle && !dataLoading && !dataError ? 'pb-24 md:pb-0' : ''}
+      />
+
       {activeVehicle && !dataLoading && !dataError && (
         <MobileNav activeTab={activeTab} onTabChange={setActiveTab} />
       )}
@@ -390,6 +448,9 @@ export default function App() {
           />
         </Suspense>
       )}
+
+      {accessibilityModalNode}
+      <StatusToast message={statusMessage} onDismiss={() => setStatusMessage('')} />
     </div>
   );
 }

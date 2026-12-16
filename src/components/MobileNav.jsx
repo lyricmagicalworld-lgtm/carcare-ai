@@ -22,14 +22,14 @@ export default function MobileNav({ activeTab, onTabChange }) {
               type="button"
               onClick={() => onTabChange(tab.id)}
               aria-current={isActive ? 'page' : undefined}
-              className={`flex min-h-[52px] flex-col items-center justify-center gap-1 rounded-xl px-2 py-2 text-xs font-semibold transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 ${
+              className={`flex min-h-[52px] flex-col items-center justify-center gap-1 rounded-xl px-2 py-2 text-xs font-semibold transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-700 ${
                 isActive
-                  ? 'bg-sky-50 text-sky-700'
-                  : 'text-slate-500 hover:bg-slate-50 hover:text-slate-800'
+                  ? 'bg-sky-50 text-sky-900'
+                  : 'text-slate-700 hover:bg-slate-100 hover:text-slate-950'
               }`}
             >
               <Icon
-                className={`h-5 w-5 shrink-0 ${isActive ? 'text-sky-600' : ''}`}
+                className={`h-5 w-5 shrink-0 ${isActive ? 'text-sky-700' : 'text-slate-600'}`}
                 strokeWidth={2}
                 aria-hidden="true"
               />

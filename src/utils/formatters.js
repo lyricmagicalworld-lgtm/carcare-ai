@@ -31,13 +31,13 @@ export function getReminderStatus(reminder, currentOdometer) {
     }
     if (remainingKm <= 2000) {
       return {
-        label: `בעוד ${formatKm(remainingKm)}`,
+        label: `מועד קרוב: בעוד ${formatKm(remainingKm)}`,
         targetText: `יעד: ${formatKm(reminder.dueKm)}`,
         urgency: 'medium',
       };
     }
     return {
-      label: `בעוד ${formatKm(remainingKm)}`,
+      label: `תקין: בעוד ${formatKm(remainingKm)}`,
       targetText: `יעד: ${formatKm(reminder.dueKm)}`,
       urgency: 'normal',
     };
@@ -58,20 +58,20 @@ export function getReminderStatus(reminder, currentOdometer) {
     }
     if (diffDays === 0) {
       return {
-        label: 'היום!',
+        label: 'דחוף — היום!',
         targetText: `תאריך יעד: ${formatHebrewDate(reminder.dueDate)}`,
         urgency: 'high',
       };
     }
     if (diffDays <= 21) {
       return {
-        label: `בעוד ${diffDays} ימים`,
+        label: `מועד קרוב: בעוד ${diffDays} ימים`,
         targetText: `תאריך יעד: ${formatHebrewDate(reminder.dueDate)}`,
         urgency: 'medium',
       };
     }
     return {
-      label: `בעוד ${diffDays} ימים`,
+      label: `תקין: בעוד ${diffDays} ימים`,
       targetText: `תאריך יעד: ${formatHebrewDate(reminder.dueDate)}`,
       urgency: 'normal',
     };

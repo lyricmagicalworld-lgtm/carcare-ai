@@ -1,7 +1,7 @@
-import { useEffect, useState } from 'react';
-import { Car, Loader2, X } from 'lucide-react';
+import { useState } from 'react';
+import { AlertCircle, Car, Loader2, X } from 'lucide-react';
 import { translateSupabaseError } from '../utils/supabaseService';
-import { ActionButton, BackButton, ErrorAlert, IconButton } from './ui';
+import { ActionButton, BackButton, ErrorAlert, IconButton, ModalDialog } from './ui';
 
 const CURRENT_YEAR = new Date().getFullYear();
 
@@ -12,53 +12,50 @@ export default function AddVehicleModal({ isOpen, onClose, onAddVehicle }) {
   const [plate, setPlate] = useState('');
   const [odometer, setOdometer] = useState('45000');
   const [isSaving, setIsSaving] = useState(false);
-  const [errorState, setErrorState] = useState(null); // { message, guidance, canRetry }
+  const [fieldErrors, setFieldErrors] = useState({});
+  const [submitError, setSubmitError] = useState(null); // { message, guidance }
 
-  useEffect(() => {
-    if (!isOpen) return undefined;
-    function handleKeyDown(e) {
-      if (e.key === 'Escape' && !isSaving) {
-        onClose();
-      }
-    }
-    window.addEventListener('keydown', handleKeyDown);
-    return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [isOpen, isSaving, onClose]);
+  function clearFieldError(field) {
+    setFieldErrors((prev) => {
+      if (!prev[field]) return prev;
+      const next = { ...prev };
+      delete next[field];
+      return next;
+    });
+  }
 
-  if (!isOpen) return null;
-
-  async function saveVehicle() {
+  function validateFields() {
+    const errors = {};
     const trimmedMakeModel = makeModel.trim();
     const trimmedNickname = nickname.trim();
     const parsedYear = Number(year);
     const parsedOdometer = Number(odometer);
 
     if (!trimmedMakeModel && !trimmedNickname) {
-      setErrorState({
-        message: 'יש להזין יצרן ודגם או כינוי לרכב.',
-        guidance: 'לדוגמה: טויוטה קורולה או מאזדה 3.',
-        canRetry: false,
-      });
-      return;
+      errors.makeModel = 'יש להזין יצרן ודגם או כינוי לרכב (לדוגמה: טויוטה קורולה).';
     }
-    if (!parsedYear || parsedYear < 1985 || parsedYear > new Date().getFullYear() + 1) {
-      setErrorState({
-        message: 'יש להזין שנת ייצור תקינה.',
-        guidance: `שנת הייצור צריכה להיות בין 1985 ל-${new Date().getFullYear() + 1}.`,
-        canRetry: false,
-      });
-      return;
+    if (!parsedYear || parsedYear < 1985 || parsedYear > CURRENT_YEAR + 1) {
+      errors.year = `שנת הייצור חייבת להיות בין 1985 ל-${CURRENT_YEAR + 1}.`;
     }
     if (odometer.trim() === '' || Number.isNaN(parsedOdometer) || parsedOdometer < 0) {
-      setErrorState({
-        message: 'יש להזין קילומטראז׳ תקין (0 ומעלה).',
-        guidance: 'הזינו את קריאת מד האוץ הנוכחית של הרכב.',
-        canRetry: false,
-      });
+      errors.odometer = 'יש להזין קילומטראז׳ תקין (0 ומעלה).';
+    }
+
+    setFieldErrors(errors);
+    return Object.keys(errors).length === 0;
+  }
+
+  async function saveVehicle() {
+    setSubmitError(null);
+    if (!validateFields()) {
       return;
     }
 
-    setErrorState(null);
+    const trimmedMakeModel = makeModel.trim();
+    const trimmedNickname = nickname.trim();
+    const parsedYear = Number(year);
+    const parsedOdometer = Number(odometer);
+
     setIsSaving(true);
     try {
       await onAddVehicle({
@@ -72,13 +69,13 @@ export default function AddVehicleModal({ isOpen, onClose, onAddVehicle }) {
       setNickname('');
       setMakeModel('');
       setPlate('');
-      setErrorState(null);
+      setFieldErrors({});
+      setSubmitError(null);
       onClose();
     } catch (err) {
-      setErrorState({
+      setSubmitError({
         message: translateSupabaseError(err, 'לא ניתן לשמור את הרכב כרגע.'),
         guidance: 'בדקו את החיבור לאינטרנט ונסו שוב.',
-        canRetry: true,
       });
     } finally {
       setIsSaving(false);
@@ -90,150 +87,193 @@ export default function AddVehicleModal({ isOpen, onClose, onAddVehicle }) {
     saveVehicle();
   }
 
-  return (
-    <div
-      className="fixed inset-0 z-50 flex items-end justify-center bg-slate-900/50 p-0 backdrop-blur-[2px] sm:items-center sm:p-4"
-      role="dialog"
-      aria-modal="true"
-      aria-labelledby="add-vehicle-title"
-      onClick={(e) => {
-        if (e.target === e.currentTarget && !isSaving) onClose();
-      }}
-    >
-      <div className="max-h-[92vh] w-full max-w-md overflow-y-auto rounded-t-2xl border border-slate-200 bg-white p-5 shadow-xl sm:rounded-2xl sm:p-6">
-        <div className="flex items-center justify-between gap-2 border-b border-slate-100 pb-4">
-          <div className="flex items-center gap-2.5">
-            <BackButton
-              variant="ghost"
-              label="חזרה"
-              onClick={onClose}
-              disabled={isSaving}
-              className="px-2.5"
-            />
-            <div className="flex items-center gap-2">
-              <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-sky-50 text-sky-600">
-                <Car className="h-4 w-4" strokeWidth={2} aria-hidden="true" />
-              </div>
-              <h2 id="add-vehicle-title" className="text-base font-bold text-slate-900">
-                הוספת רכב חדש
-              </h2>
-            </div>
-          </div>
+  const inputBaseClass =
+    'h-12 w-full rounded-xl border px-3.5 text-base text-slate-900 placeholder:text-slate-500 focus:outline-none focus:ring-2 disabled:bg-slate-50';
+  const inputNormalClass =
+    'border-slate-300 bg-white focus:border-sky-700 focus:ring-sky-700/20';
+  const inputErrorClass =
+    'border-rose-400 bg-rose-50/40 focus:border-rose-600 focus:ring-rose-500/20';
 
-          <IconButton
+  return (
+    <ModalDialog
+      isOpen={isOpen}
+      onClose={onClose}
+      disableClose={isSaving}
+      labelledBy="add-vehicle-title"
+      maxWidthClass="max-w-md"
+    >
+      <div className="flex items-center justify-between gap-2 border-b border-slate-200 pb-4">
+        <div className="flex items-center gap-2.5">
+          <BackButton
+            variant="ghost"
+            label="חזרה"
             onClick={onClose}
             disabled={isSaving}
-            aria-label="סגור חלון"
-          >
-            <X className="h-5 w-5" strokeWidth={2} aria-hidden="true" />
-          </IconButton>
+            className="px-2.5"
+          />
+          <div className="flex items-center gap-2">
+            <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-sky-50 text-sky-700">
+              <Car className="h-4 w-4" strokeWidth={2} aria-hidden="true" />
+            </div>
+            <h2 id="add-vehicle-title" className="text-base font-bold text-slate-900">
+              הוספת רכב חדש
+            </h2>
+          </div>
         </div>
 
-        <form onSubmit={handleSubmit} className="mt-5 space-y-4">
-          {errorState && (
-            <ErrorAlert
-              message={errorState.message}
-              guidance={errorState.guidance}
-              onRetry={errorState.canRetry ? saveVehicle : undefined}
-              isRetrying={isSaving}
-              onDismiss={() => setErrorState(null)}
-            />
-          )}
-
-          <div>
-            <label htmlFor="vehicle-make-model" className="mb-1.5 block text-xs font-semibold text-slate-700">
-              יצרן ודגם *
-            </label>
-            <input
-              id="vehicle-make-model"
-              type="text"
-              placeholder="לדוגמה: טויוטה קורולה / מאזדה 3"
-              value={makeModel}
-              onChange={(e) => setMakeModel(e.target.value)}
-              disabled={isSaving}
-              className="h-11 w-full rounded-xl border border-slate-300 px-3.5 text-sm text-slate-900 focus:border-sky-500 focus:outline-none focus:ring-2 focus:ring-sky-500/20 disabled:bg-slate-50"
-            />
-          </div>
-
-          <div>
-            <label htmlFor="vehicle-nickname" className="mb-1.5 block text-xs font-semibold text-slate-700">
-              כינוי לרכב (אופציונלי)
-            </label>
-            <input
-              id="vehicle-nickname"
-              type="text"
-              placeholder="לדוגמה: רכב משפחתי"
-              value={nickname}
-              onChange={(e) => setNickname(e.target.value)}
-              disabled={isSaving}
-              className="h-11 w-full rounded-xl border border-slate-300 px-3.5 text-sm text-slate-900 focus:border-sky-500 focus:outline-none focus:ring-2 focus:ring-sky-500/20 disabled:bg-slate-50"
-            />
-          </div>
-
-          <div className="grid grid-cols-2 gap-3.5">
-            <div>
-              <label htmlFor="vehicle-year" className="mb-1.5 block text-xs font-semibold text-slate-700">
-                שנת ייצור *
-              </label>
-              <input
-                id="vehicle-year"
-                type="number"
-                value={year}
-                onChange={(e) => setYear(e.target.value)}
-                disabled={isSaving}
-                className="h-11 w-full rounded-xl border border-slate-300 px-3.5 text-sm text-slate-900 focus:border-sky-500 focus:outline-none focus:ring-2 focus:ring-sky-500/20 disabled:bg-slate-50"
-              />
-            </div>
-
-            <div>
-              <label htmlFor="vehicle-odometer" className="mb-1.5 block text-xs font-semibold text-slate-700">
-                קילומטראז׳ נוכחי *
-              </label>
-              <input
-                id="vehicle-odometer"
-                type="number"
-                value={odometer}
-                onChange={(e) => setOdometer(e.target.value)}
-                disabled={isSaving}
-                className="h-11 w-full rounded-xl border border-slate-300 px-3.5 text-sm text-slate-900 focus:border-sky-500 focus:outline-none focus:ring-2 focus:ring-sky-500/20 disabled:bg-slate-50"
-              />
-            </div>
-          </div>
-
-          <div>
-            <label htmlFor="vehicle-plate" className="mb-1.5 block text-xs font-semibold text-slate-700">
-              מספר רישוי (דמה)
-            </label>
-            <input
-              id="vehicle-plate"
-              type="text"
-              placeholder="00-999-00 (דמה)"
-              value={plate}
-              onChange={(e) => setPlate(e.target.value)}
-              disabled={isSaving}
-              className="h-11 w-full rounded-xl border border-slate-300 px-3.5 text-sm text-slate-900 focus:border-sky-500 focus:outline-none focus:ring-2 focus:ring-sky-500/20 disabled:bg-slate-50"
-            />
-          </div>
-
-          <div className="flex flex-col-reverse gap-3 border-t border-slate-100 pt-4 sm:flex-row sm:justify-end">
-            <ActionButton
-              variant="secondary"
-              onClick={onClose}
-              disabled={isSaving}
-            >
-              ביטול
-            </ActionButton>
-            <ActionButton
-              type="submit"
-              variant="primary"
-              disabled={isSaving}
-            >
-              {isSaving && <Loader2 className="h-4 w-4 shrink-0 animate-spin" strokeWidth={2} aria-hidden="true" />}
-              <span>{isSaving ? 'שומר...' : 'שמור רכב'}</span>
-            </ActionButton>
-          </div>
-        </form>
+        <IconButton
+          onClick={onClose}
+          disabled={isSaving}
+          aria-label="סגור חלון הוספת רכב"
+        >
+          <X className="h-5 w-5" strokeWidth={2} aria-hidden="true" />
+        </IconButton>
       </div>
-    </div>
+
+      <form onSubmit={handleSubmit} noValidate className="mt-5 space-y-4">
+        {submitError && (
+          <ErrorAlert
+            message={submitError.message}
+            guidance={submitError.guidance}
+            onRetry={saveVehicle}
+            isRetrying={isSaving}
+            onDismiss={() => setSubmitError(null)}
+          />
+        )}
+
+        <div>
+          <label htmlFor="vehicle-make-model" className="mb-1.5 block text-xs font-semibold text-slate-800">
+            יצרן ודגם *
+          </label>
+          <input
+            id="vehicle-make-model"
+            type="text"
+            placeholder="לדוגמה: טויוטה קורולה / מאזדה 3"
+            value={makeModel}
+            onChange={(e) => {
+              setMakeModel(e.target.value);
+              clearFieldError('makeModel');
+            }}
+            disabled={isSaving}
+            aria-invalid={Boolean(fieldErrors.makeModel)}
+            aria-describedby={fieldErrors.makeModel ? 'vehicle-make-model-error' : undefined}
+            className={`${inputBaseClass} ${fieldErrors.makeModel ? inputErrorClass : inputNormalClass}`}
+          />
+          {fieldErrors.makeModel && (
+            <p id="vehicle-make-model-error" role="alert" className="mt-1.5 flex items-start gap-1.5 text-xs font-semibold text-rose-800">
+              <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-rose-700" strokeWidth={2} aria-hidden="true" />
+              <span>{fieldErrors.makeModel}</span>
+            </p>
+          )}
+        </div>
+
+        <div>
+          <label htmlFor="vehicle-nickname" className="mb-1.5 block text-xs font-semibold text-slate-800">
+            כינוי לרכב (אופציונלי)
+          </label>
+          <input
+            id="vehicle-nickname"
+            type="text"
+            placeholder="לדוגמה: רכב משפחתי"
+            value={nickname}
+            onChange={(e) => {
+              setNickname(e.target.value);
+              clearFieldError('makeModel');
+            }}
+            disabled={isSaving}
+            className={`${inputBaseClass} ${inputNormalClass}`}
+          />
+        </div>
+
+        <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2">
+          <div>
+            <label htmlFor="vehicle-year" className="mb-1.5 block text-xs font-semibold text-slate-800">
+              שנת ייצור *
+            </label>
+            <input
+              id="vehicle-year"
+              type="number"
+              min="1985"
+              max={CURRENT_YEAR + 1}
+              value={year}
+              onChange={(e) => {
+                setYear(e.target.value);
+                clearFieldError('year');
+              }}
+              disabled={isSaving}
+              aria-invalid={Boolean(fieldErrors.year)}
+              aria-describedby={fieldErrors.year ? 'vehicle-year-error' : undefined}
+              className={`${inputBaseClass} ${fieldErrors.year ? inputErrorClass : inputNormalClass}`}
+            />
+            {fieldErrors.year && (
+              <p id="vehicle-year-error" role="alert" className="mt-1.5 flex items-start gap-1.5 text-xs font-semibold text-rose-800">
+                <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-rose-700" strokeWidth={2} aria-hidden="true" />
+                <span>{fieldErrors.year}</span>
+              </p>
+            )}
+          </div>
+
+          <div>
+            <label htmlFor="vehicle-odometer" className="mb-1.5 block text-xs font-semibold text-slate-800">
+              קילומטראז׳ נוכחי *
+            </label>
+            <input
+              id="vehicle-odometer"
+              type="number"
+              min="0"
+              value={odometer}
+              onChange={(e) => {
+                setOdometer(e.target.value);
+                clearFieldError('odometer');
+              }}
+              disabled={isSaving}
+              aria-invalid={Boolean(fieldErrors.odometer)}
+              aria-describedby={fieldErrors.odometer ? 'vehicle-odometer-error' : undefined}
+              className={`${inputBaseClass} ${fieldErrors.odometer ? inputErrorClass : inputNormalClass}`}
+            />
+            {fieldErrors.odometer && (
+              <p id="vehicle-odometer-error" role="alert" className="mt-1.5 flex items-start gap-1.5 text-xs font-semibold text-rose-800">
+                <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-rose-700" strokeWidth={2} aria-hidden="true" />
+                <span>{fieldErrors.odometer}</span>
+              </p>
+            )}
+          </div>
+        </div>
+
+        <div>
+          <label htmlFor="vehicle-plate" className="mb-1.5 block text-xs font-semibold text-slate-800">
+            מספר רישוי (דמה)
+          </label>
+          <input
+            id="vehicle-plate"
+            type="text"
+            dir="ltr"
+            placeholder="00-999-00"
+            value={plate}
+            onChange={(e) => setPlate(e.target.value)}
+            disabled={isSaving}
+            className={`${inputBaseClass} ${inputNormalClass} text-start`}
+          />
+        </div>
+
+        <div className="flex flex-col-reverse gap-3 border-t border-slate-100 pt-4 sm:flex-row sm:justify-end">
+          <ActionButton
+            variant="secondary"
+            onClick={onClose}
+            disabled={isSaving}
+          >
+            ביטול
+          </ActionButton>
+          <ActionButton
+            type="submit"
+            variant="primary"
+            disabled={isSaving}
+          >
+            {isSaving && <Loader2 className="h-4 w-4 shrink-0 animate-spin" strokeWidth={2} aria-hidden="true" />}
+            <span>{isSaving ? 'שומר...' : 'שמור רכב'}</span>
+          </ActionButton>
+        </div>
+      </form>
+    </ModalDialog>
   );
 }

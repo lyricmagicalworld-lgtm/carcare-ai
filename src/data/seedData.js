@@ -7,20 +7,20 @@ export const TREATMENT_CATEGORIES = [
 
 export const CATEGORY_STYLES = {
   'טיפול תקופתי': {
-    badge: 'bg-sky-50 text-sky-700 border-sky-200',
-    bar: 'bg-sky-500',
+    badge: 'bg-sky-50 text-sky-900 border-sky-300',
+    bar: 'bg-sky-700',
   },
   'בלמים/צמיגים': {
-    badge: 'bg-amber-50 text-amber-800 border-amber-200',
-    bar: 'bg-amber-500',
+    badge: 'bg-amber-50 text-amber-950 border-amber-300',
+    bar: 'bg-amber-600',
   },
   'תיקון תקלה': {
-    badge: 'bg-rose-50 text-rose-700 border-rose-200',
-    bar: 'bg-rose-500',
+    badge: 'bg-rose-50 text-rose-900 border-rose-300',
+    bar: 'bg-rose-700',
   },
   'ביטוח/טסט': {
-    badge: 'bg-teal-50 text-teal-700 border-teal-200',
-    bar: 'bg-teal-500',
+    badge: 'bg-teal-50 text-teal-900 border-teal-300',
+    bar: 'bg-teal-700',
   },
 };
 

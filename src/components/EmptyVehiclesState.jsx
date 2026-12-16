@@ -11,14 +11,14 @@ export default function EmptyVehiclesState({
       aria-label="אין רכבים בחשבון"
       className="mx-auto mt-6 max-w-xl rounded-2xl border border-slate-200 bg-white p-6 text-center shadow-xs sm:p-8"
     >
-      <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-sky-50 text-sky-600">
+      <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-sky-50 text-sky-700">
         <Car className="h-7 w-7" strokeWidth={2} aria-hidden="true" />
       </div>
 
       <h2 className="mt-4 text-xl font-extrabold text-slate-900">
         ברוכים הבאים ל-CarCare AI!
       </h2>
-      <p className="mt-2 text-sm leading-relaxed text-slate-600">
+      <p className="mt-2 text-sm leading-relaxed text-slate-700">
         עדיין אין רכבים רשומים בחשבון שלך. אפשר להוסיף רכב חדש ידנית, או לטעון בלחיצה אחת נתוני
         דמה מלאים הכוללים רכב לדוגמה, 3 טיפולים ו-2 תזכורות.
       </p>

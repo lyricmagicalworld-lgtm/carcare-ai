@@ -1,6 +1,8 @@
 import { useState } from 'react';
 import {
+  AlertCircle,
   AlertTriangle,
+  ArrowLeft,
   Bell,
   Calendar,
   Car,
@@ -12,7 +14,6 @@ import {
   Plus,
   ShieldCheck,
   Sparkles,
-  TrendingUp,
   Wrench,
 } from 'lucide-react';
 import { CATEGORY_STYLES, TREATMENT_CATEGORIES } from '../data/seedData';
@@ -188,13 +189,17 @@ export default function DashboardScreen({
   return (
     <div className="space-y-6">
       {/* Compact Top KPI Summary Bar */}
-      <section aria-label="מדדי תחזוקה מרכזיים" className="grid grid-cols-1 gap-3 sm:grid-cols-3 sm:gap-4">
+      <section aria-labelledby="kpi-summary-heading" className="grid grid-cols-1 gap-3 sm:grid-cols-3 sm:gap-4">
+        <h2 id="kpi-summary-heading" className="sr-only">
+          מדדי תחזוקה מרכזיים
+        </h2>
+
         <div className="flex items-center gap-3.5 rounded-2xl border border-slate-200 bg-white p-4 shadow-xs">
-          <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-sky-50 text-sky-700">
+          <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-sky-50 text-sky-800">
             <Coins className="h-5 w-5" strokeWidth={2} aria-hidden="true" />
           </div>
           <div className="min-w-0">
-            <p className="text-xs font-semibold text-slate-500">סך הוצאות מצטברות</p>
+            <p className="text-xs font-semibold text-slate-700">סך הוצאות מצטברות</p>
             <p className="mt-0.5 truncate text-xl font-extrabold text-slate-900">
               {formatCurrency(totalAllTimeCost)}
             </p>
@@ -202,11 +207,11 @@ export default function DashboardScreen({
         </div>
 
         <div className="flex items-center gap-3.5 rounded-2xl border border-slate-200 bg-white p-4 shadow-xs">
-          <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-teal-50 text-teal-700">
+          <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-teal-50 text-teal-800">
             <Wrench className="h-5 w-5" strokeWidth={2} aria-hidden="true" />
           </div>
           <div className="min-w-0">
-            <p className="text-xs font-semibold text-slate-500">טיפולים שתועדו</p>
+            <p className="text-xs font-semibold text-slate-700">טיפולים שתועדו</p>
             <p className="mt-0.5 text-xl font-extrabold text-slate-900">
               {totalTreatmentsCount}
             </p>
@@ -217,13 +222,14 @@ export default function DashboardScreen({
           <button
             type="button"
             onClick={scrollToReminders}
-            className="flex items-center gap-3.5 rounded-2xl border border-rose-300 bg-rose-50 p-4 text-right shadow-xs transition hover:bg-rose-100/70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-500"
+            aria-label={`התראה דחופה: ${overdueReminders[0].reminder.title}, ${overdueReminders[0].status.label}. לחץ למעבר לרשימת ההתראות`}
+            className="flex items-center gap-3.5 rounded-2xl border border-rose-300 bg-rose-50 p-4 text-start shadow-xs transition hover:bg-rose-100/80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-700 focus-visible:ring-offset-2"
           >
-            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-rose-100 text-rose-700">
+            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-rose-100 text-rose-800">
               <AlertTriangle className="h-5 w-5" strokeWidth={2} aria-hidden="true" />
             </div>
             <div className="min-w-0">
-              <p className="text-xs font-bold text-rose-800">
+              <p className="text-xs font-bold text-rose-900">
                 {overdueReminders.length === 1
                   ? 'תזכורת שמועדה עבר'
                   : `${overdueReminders.length} תזכורות שמועדן עבר`}
@@ -231,7 +237,7 @@ export default function DashboardScreen({
               <p className="mt-0.5 truncate text-sm font-extrabold text-rose-950">
                 {overdueReminders[0].reminder.title}
               </p>
-              <p className="truncate text-xs font-semibold text-rose-700">
+              <p className="truncate text-xs font-semibold text-rose-800">
                 {overdueReminders[0].status.label}
               </p>
             </div>
@@ -240,13 +246,14 @@ export default function DashboardScreen({
           <button
             type="button"
             onClick={scrollToReminders}
-            className="flex items-center gap-3.5 rounded-2xl border border-amber-300 bg-amber-50 p-4 text-right shadow-xs transition hover:bg-amber-100/70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-500"
+            aria-label={`תזכורת מתקרבת: ${upcomingReminders[0].reminder.title}, ${upcomingReminders[0].status.label}. לחץ למעבר לרשימת ההתראות`}
+            className="flex items-center gap-3.5 rounded-2xl border border-amber-300 bg-amber-50 p-4 text-start shadow-xs transition hover:bg-amber-100/80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-700 focus-visible:ring-offset-2"
           >
-            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-amber-100 text-amber-700">
+            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-amber-100 text-amber-900">
               <Bell className="h-5 w-5" strokeWidth={2} aria-hidden="true" />
             </div>
             <div className="min-w-0">
-              <p className="text-xs font-bold text-amber-800">
+              <p className="text-xs font-bold text-amber-900">
                 {upcomingReminders.length === 1
                   ? 'תזכורת טיפול מתקרבת'
                   : `${upcomingReminders.length} תזכורות מתקרבות`}
@@ -254,18 +261,18 @@ export default function DashboardScreen({
               <p className="mt-0.5 truncate text-sm font-extrabold text-amber-950">
                 {upcomingReminders[0].reminder.title}
               </p>
-              <p className="truncate text-xs font-semibold text-amber-800">
+              <p className="truncate text-xs font-semibold text-amber-900">
                 {upcomingReminders[0].status.label}
               </p>
             </div>
           </button>
         ) : (
-          <div className="flex items-center gap-3.5 rounded-2xl border border-teal-200 bg-teal-50/70 p-4 shadow-xs">
-            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-teal-100 text-teal-700">
+          <div className="flex items-center gap-3.5 rounded-2xl border border-teal-300 bg-teal-50/80 p-4 shadow-xs">
+            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-teal-100 text-teal-800">
               <CheckCircle2 className="h-5 w-5" strokeWidth={2} aria-hidden="true" />
             </div>
             <div className="min-w-0">
-              <p className="text-xs font-semibold text-teal-800">סטטוס תזכורות</p>
+              <p className="text-xs font-semibold text-teal-900">סטטוס תזכורות</p>
               <p className="mt-0.5 text-sm font-extrabold text-teal-950">
                 הכל תקין · אין התראות דחופות
               </p>
@@ -276,23 +283,28 @@ export default function DashboardScreen({
 
       {/* Vehicle Details Hero Card */}
       <section
-        aria-label="פרטי רכב נוכחי"
+        aria-labelledby="vehicle-hero-heading"
         className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-xs"
       >
-        <div className="bg-gradient-to-l from-sky-600 to-teal-600 px-5 py-5 text-white sm:px-6">
+        <div className="bg-gradient-to-l from-sky-700 to-teal-700 px-5 py-5 text-white sm:px-6">
           <div className="flex flex-wrap items-start justify-between gap-3">
             <div>
-              <div className="inline-flex items-center gap-1.5 rounded-full bg-white/15 px-3 py-1 text-xs font-semibold text-white backdrop-blur-xs">
+              <div className="inline-flex items-center gap-1.5 rounded-full bg-white/20 px-3 py-1 text-xs font-semibold text-white backdrop-blur-xs">
                 <ShieldCheck className="h-4 w-4 shrink-0" strokeWidth={2} aria-hidden="true" />
                 <span>רכב פעיל</span>
               </div>
-              <h2 className="mt-2.5 text-xl font-extrabold leading-snug">{vehicle.name}</h2>
-              <p className="mt-1 text-xs text-sky-100">
-                {vehicle.makeModel ? `${vehicle.makeModel} · ` : ''}שנת {vehicle.year} · מס׳ רישוי {vehicle.plate}
+              <h2 id="vehicle-hero-heading" className="mt-2.5 text-xl font-extrabold leading-snug">
+                {vehicle.name}
+              </h2>
+              <p className="mt-1 text-xs font-medium text-sky-50">
+                {vehicle.makeModel ? `${vehicle.makeModel} · ` : ''}שנת {vehicle.year} · מס׳ רישוי{' '}
+                <span dir="ltr" className="inline-block">
+                  {vehicle.plate}
+                </span>
               </p>
             </div>
 
-            <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-white/15 text-white">
+            <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-white/20 text-white">
               <Car className="h-6 w-6" strokeWidth={2} aria-hidden="true" />
             </div>
           </div>
@@ -301,11 +313,11 @@ export default function DashboardScreen({
         <div className="p-5 sm:p-6">
           <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
             <div className="flex items-center gap-3.5">
-              <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-sky-50 text-sky-700">
+              <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-sky-50 text-sky-800">
                 <Gauge className="h-5 w-5" strokeWidth={2} aria-hidden="true" />
               </div>
               <div>
-                <p className="text-xs font-medium text-slate-500">מד אוץ נוכחי (קילומטראז׳)</p>
+                <p className="text-xs font-semibold text-slate-600">מד אוץ נוכחי (קילומטראז׳)</p>
                 <p className="mt-0.5 text-2xl font-extrabold tracking-tight text-slate-900">
                   {formatKm(vehicle.odometer)}
                 </p>
@@ -323,12 +335,13 @@ export default function DashboardScreen({
           {isEditingKm && (
             <form
               onSubmit={handleSaveKm}
-              className="mt-5 space-y-3.5 rounded-xl border border-sky-200 bg-sky-50/60 p-4"
+              noValidate
+              className="mt-5 space-y-3.5 rounded-xl border border-sky-200 bg-sky-50/70 p-4"
             >
               <div>
                 <label
                   htmlFor="odometer-update-input"
-                  className="mb-1.5 block text-xs font-semibold text-slate-700"
+                  className="mb-1.5 block text-xs font-semibold text-slate-800"
                 >
                   הזן קילומטראז׳ מעודכן (ק״מ)
                 </label>
@@ -336,10 +349,19 @@ export default function DashboardScreen({
                   <input
                     id="odometer-update-input"
                     type="number"
+                    min="0"
                     value={kmInput}
-                    onChange={(e) => setKmInput(e.target.value)}
+                    onChange={(e) => {
+                      setKmInput(e.target.value);
+                      if (kmError && !kmError.canRetry) setKmError(null);
+                    }}
                     disabled={kmSaving}
-                    className="h-10 w-full rounded-xl border border-slate-300 bg-white px-3.5 text-sm font-semibold text-slate-900 focus:border-sky-500 focus:outline-none focus:ring-2 focus:ring-sky-500/20 disabled:bg-slate-50"
+                    aria-invalid={Boolean(kmError)}
+                    className={`h-11 w-full rounded-xl border bg-white px-3.5 text-base font-semibold text-slate-900 focus:outline-none focus:ring-2 disabled:bg-slate-50 ${
+                      kmError
+                        ? 'border-rose-400 focus:border-rose-600 focus:ring-rose-500/20'
+                        : 'border-slate-300 focus:border-sky-700 focus:ring-sky-700/20'
+                    }`}
                   />
                   <div className="flex shrink-0 gap-2.5">
                     <ActionButton type="submit" variant="primary" disabled={kmSaving} className="flex-1 sm:flex-none">
@@ -390,17 +412,19 @@ export default function DashboardScreen({
       {/* Upcoming Reminders / Alerts */}
       <section
         id="upcoming-reminders"
-        aria-label="התראות ותזכורות קרובות"
+        aria-labelledby="upcoming-reminders-heading"
         className="scroll-mt-24 rounded-2xl border border-slate-200 bg-white p-5 shadow-xs sm:p-6"
       >
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-3">
-            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-amber-50 text-amber-700">
+            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-amber-50 text-amber-900">
               <Bell className="h-5 w-5" strokeWidth={2} aria-hidden="true" />
             </div>
             <div>
-              <h3 className="text-base font-bold text-slate-900">התראות קרובות</h3>
-              <p className="text-xs text-slate-500">מעקב לפי תאריך או קילומטראז׳</p>
+              <h2 id="upcoming-reminders-heading" className="text-base font-bold text-slate-900">
+                התראות קרובות
+              </h2>
+              <p className="text-xs font-medium text-slate-600">מעקב לפי תאריך או קילומטראז׳</p>
             </div>
           </div>
 
@@ -419,6 +443,7 @@ export default function DashboardScreen({
         {showReminderForm && (
           <form
             onSubmit={handleSaveReminder}
+            noValidate
             className="mt-5 space-y-4 rounded-xl border border-slate-200 bg-slate-50 p-4"
           >
             {remError && (
@@ -432,7 +457,7 @@ export default function DashboardScreen({
             )}
 
             <div>
-              <label htmlFor="rem-title" className="mb-1.5 block text-xs font-semibold text-slate-700">
+              <label htmlFor="rem-title" className="mb-1.5 block text-xs font-semibold text-slate-800">
                 נושא התזכורת *
               </label>
               <input
@@ -442,13 +467,13 @@ export default function DashboardScreen({
                 value={remTitle}
                 onChange={(e) => setRemTitle(e.target.value)}
                 disabled={remSaving}
-                className="h-11 w-full rounded-xl border border-slate-300 bg-white px-3.5 text-sm text-slate-900 focus:border-sky-500 focus:outline-none focus:ring-2 focus:ring-sky-500/20"
+                className="h-12 w-full rounded-xl border border-slate-300 bg-white px-3.5 text-base text-slate-900 placeholder:text-slate-500 focus:border-sky-700 focus:outline-none focus:ring-2 focus:ring-sky-700/20"
               />
             </div>
 
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
               <div>
-                <label htmlFor="rem-type" className="mb-1.5 block text-xs font-semibold text-slate-700">
+                <label htmlFor="rem-type" className="mb-1.5 block text-xs font-semibold text-slate-800">
                   סוג מעקב
                 </label>
                 <select
@@ -456,7 +481,7 @@ export default function DashboardScreen({
                   value={remType}
                   onChange={(e) => setRemType(e.target.value)}
                   disabled={remSaving}
-                  className="h-11 w-full rounded-xl border border-slate-300 bg-white px-3.5 text-sm text-slate-900 focus:border-sky-500 focus:outline-none focus:ring-2 focus:ring-sky-500/20"
+                  className="h-12 w-full rounded-xl border border-slate-300 bg-white px-3.5 text-base text-slate-900 focus:border-sky-700 focus:outline-none focus:ring-2 focus:ring-sky-700/20"
                 >
                   <option value="date">לפי תאריך</option>
                   <option value="km">לפי קילומטראז׳</option>
@@ -464,7 +489,7 @@ export default function DashboardScreen({
               </div>
               {remType === 'date' ? (
                 <div>
-                  <label htmlFor="rem-date" className="mb-1.5 block text-xs font-semibold text-slate-700">
+                  <label htmlFor="rem-date" className="mb-1.5 block text-xs font-semibold text-slate-800">
                     תאריך יעד *
                   </label>
                   <input
@@ -473,22 +498,23 @@ export default function DashboardScreen({
                     value={remDueDate}
                     onChange={(e) => setRemDueDate(e.target.value)}
                     disabled={remSaving}
-                    className="h-11 w-full rounded-xl border border-slate-300 bg-white px-3.5 text-sm text-slate-900 focus:border-sky-500 focus:outline-none focus:ring-2 focus:ring-sky-500/20"
+                    className="h-12 w-full rounded-xl border border-slate-300 bg-white px-3.5 text-base text-slate-900 focus:border-sky-700 focus:outline-none focus:ring-2 focus:ring-sky-700/20"
                   />
                 </div>
               ) : (
                 <div>
-                  <label htmlFor="rem-km" className="mb-1.5 block text-xs font-semibold text-slate-700">
+                  <label htmlFor="rem-km" className="mb-1.5 block text-xs font-semibold text-slate-800">
                     יעד בק״מ *
                   </label>
                   <input
                     id="rem-km"
                     type="number"
+                    min="1"
                     placeholder={String(vehicle.odometer + 10000)}
                     value={remDueKm}
                     onChange={(e) => setRemDueKm(e.target.value)}
                     disabled={remSaving}
-                    className="h-11 w-full rounded-xl border border-slate-300 bg-white px-3.5 text-sm text-slate-900 focus:border-sky-500 focus:outline-none focus:ring-2 focus:ring-sky-500/20"
+                    className="h-12 w-full rounded-xl border border-slate-300 bg-white px-3.5 text-base text-slate-900 placeholder:text-slate-500 focus:border-sky-700 focus:outline-none focus:ring-2 focus:ring-sky-700/20"
                   />
                 </div>
               )}
@@ -515,27 +541,27 @@ export default function DashboardScreen({
 
         <div className="mt-5 space-y-3.5">
           {reminders.length === 0 ? (
-            <div className="rounded-xl border border-dashed border-slate-200 bg-slate-50 p-6 text-center">
-              <CheckCircle2 className="mx-auto h-7 w-7 text-teal-600" strokeWidth={2} aria-hidden="true" />
-              <p className="mt-2 text-sm font-bold text-slate-700">אין התראות פתוחות כרגע</p>
-              <p className="mt-1 text-xs text-slate-500">כל התזכורות לרכב זה טופלו.</p>
+            <div className="rounded-xl border border-dashed border-slate-300 bg-slate-50 p-6 text-center">
+              <CheckCircle2 className="mx-auto h-7 w-7 text-teal-700" strokeWidth={2} aria-hidden="true" />
+              <p className="mt-2 text-sm font-bold text-slate-800">אין התראות פתוחות כרגע</p>
+              <p className="mt-1 text-xs font-medium text-slate-600">כל התזכורות לרכב זה טופלו.</p>
             </div>
           ) : (
             reminders.map((rem) => {
               const status = getReminderStatus(rem, vehicle.odometer);
               const urgencyStyles =
                 status.urgency === 'high'
-                  ? 'border-rose-200 bg-rose-50/70'
+                  ? 'border-rose-300 bg-rose-50/80'
                   : status.urgency === 'medium'
-                    ? 'border-amber-200 bg-amber-50/60'
-                    : 'border-slate-200 bg-slate-50/70';
+                    ? 'border-amber-300 bg-amber-50/70'
+                    : 'border-slate-200 bg-slate-50/80';
 
               const badgeStyles =
                 status.urgency === 'high'
-                  ? 'bg-rose-100 text-rose-800'
+                  ? 'border border-rose-300 bg-rose-100 text-rose-900'
                   : status.urgency === 'medium'
-                    ? 'bg-amber-100 text-amber-800'
-                    : 'bg-teal-100 text-teal-800';
+                    ? 'border border-amber-300 bg-amber-100 text-amber-950'
+                    : 'border border-teal-300 bg-teal-100 text-teal-900';
 
               return (
                 <div
@@ -545,18 +571,20 @@ export default function DashboardScreen({
                   <div className="space-y-1.5">
                     <div className="flex flex-wrap items-center gap-2">
                       {status.urgency === 'high' ? (
-                        <AlertTriangle className="h-4 w-4 shrink-0 text-rose-600" strokeWidth={2} aria-hidden="true" />
+                        <AlertTriangle className="h-4 w-4 shrink-0 text-rose-700" strokeWidth={2} aria-hidden="true" />
+                      ) : status.urgency === 'medium' ? (
+                        <AlertCircle className="h-4 w-4 shrink-0 text-amber-800" strokeWidth={2} aria-hidden="true" />
                       ) : rem.type === 'date' ? (
-                        <Calendar className="h-4 w-4 shrink-0 text-amber-700" strokeWidth={2} aria-hidden="true" />
+                        <Calendar className="h-4 w-4 shrink-0 text-teal-800" strokeWidth={2} aria-hidden="true" />
                       ) : (
-                        <Gauge className="h-4 w-4 shrink-0 text-sky-700" strokeWidth={2} aria-hidden="true" />
+                        <Gauge className="h-4 w-4 shrink-0 text-sky-800" strokeWidth={2} aria-hidden="true" />
                       )}
-                      <span className="text-sm font-bold text-slate-900">{rem.title}</span>
-                      <span className={`rounded-full px-2.5 py-0.5 text-xs font-semibold ${badgeStyles}`}>
+                      <h3 className="text-sm font-bold text-slate-900">{rem.title}</h3>
+                      <span className={`rounded-full px-2.5 py-0.5 text-xs font-bold ${badgeStyles}`}>
                         {status.label}
                       </span>
                     </div>
-                    <p className="text-xs text-slate-600">
+                    <p className="text-xs font-medium text-slate-700">
                       {status.targetText}
                       {rem.notes ? ` · ${rem.notes}` : ''}
                     </p>
@@ -566,12 +594,12 @@ export default function DashboardScreen({
                     variant="secondary"
                     disabled={completingReminderId === rem.id}
                     onClick={() => handleCompleteReminderClick(rem.id)}
-                    className="shrink-0 hover:border-teal-300 hover:bg-teal-50 hover:text-teal-800"
+                    className="shrink-0 hover:border-teal-400 hover:bg-teal-50 hover:text-teal-900"
                   >
                     {completingReminderId === rem.id ? (
                       <Loader2 className="h-4 w-4 shrink-0 animate-spin" strokeWidth={2} aria-hidden="true" />
                     ) : (
-                      <CheckCircle2 className="h-4 w-4 shrink-0 text-teal-600" strokeWidth={2} aria-hidden="true" />
+                      <CheckCircle2 className="h-4 w-4 shrink-0 text-teal-700" strokeWidth={2} aria-hidden="true" />
                     )}
                     <span>{completingReminderId === rem.id ? 'מעדכן...' : 'סמן כבוצע'}</span>
                   </ActionButton>
@@ -584,43 +612,43 @@ export default function DashboardScreen({
 
       {/* Annual Maintenance Expense Summary */}
       <section
-        aria-label="סיכום הוצאות תחזוקה שנתי"
+        aria-labelledby="annual-expenses-heading"
         className="rounded-2xl border border-slate-200 bg-white p-5 shadow-xs sm:p-6"
       >
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-3">
-            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-teal-50 text-teal-700">
+            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-teal-50 text-teal-800">
               <Coins className="h-5 w-5" strokeWidth={2} aria-hidden="true" />
             </div>
             <div>
-              <h3 className="text-base font-bold text-slate-900">
+              <h2 id="annual-expenses-heading" className="text-base font-bold text-slate-900">
                 סיכום הוצאות תחזוקה ({currentYear})
-              </h3>
-              <p className="text-xs text-slate-500">מחושב אוטומטית מהיסטוריית הטיפולים</p>
+              </h2>
+              <p className="text-xs font-medium text-slate-600">מחושב אוטומטית מהיסטוריית הטיפולים</p>
             </div>
           </div>
 
           <ActionButton variant="ghost" onClick={() => onNavigateTab('history')}>
-            <TrendingUp className="h-4 w-4 shrink-0 text-sky-600" strokeWidth={2} aria-hidden="true" />
             <span>לכל הטיפולים</span>
+            <ArrowLeft className="h-4 w-4 shrink-0 text-sky-700" strokeWidth={2} aria-hidden="true" />
           </ActionButton>
         </div>
 
         <div className="mt-5 grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4">
-          <div className="col-span-2 rounded-xl border border-slate-200/80 bg-slate-50 p-3.5 sm:col-span-1">
-            <p className="text-xs font-medium text-slate-500">סה״כ השנה</p>
+          <div className="col-span-2 rounded-xl border border-slate-200 bg-slate-50 p-3.5 sm:col-span-1">
+            <p className="text-xs font-semibold text-slate-600">סה״כ השנה</p>
             <p className="mt-1 text-lg font-extrabold text-slate-900 sm:text-xl">
               {formatCurrency(annualTotalCost)}
             </p>
           </div>
-          <div className="rounded-xl border border-slate-200/80 bg-slate-50 p-3.5">
-            <p className="text-xs font-medium text-slate-500">טיפולים השנה</p>
+          <div className="rounded-xl border border-slate-200 bg-slate-50 p-3.5">
+            <p className="text-xs font-semibold text-slate-600">טיפולים השנה</p>
             <p className="mt-1 text-lg font-extrabold text-slate-900 sm:text-xl">
               {annualTreatments.length}
             </p>
           </div>
-          <div className="rounded-xl border border-slate-200/80 bg-slate-50 p-3.5">
-            <p className="text-xs font-medium text-slate-500">ממוצע לטיפול</p>
+          <div className="rounded-xl border border-slate-200 bg-slate-50 p-3.5">
+            <p className="text-xs font-semibold text-slate-600">ממוצע לטיפול</p>
             <p className="mt-1 text-lg font-extrabold text-slate-900 sm:text-xl">
               {formatCurrency(averageCost)}
             </p>
@@ -633,12 +661,12 @@ export default function DashboardScreen({
             return (
               <div key={category}>
                 <div className="mb-1.5 flex items-center justify-between text-xs">
-                  <span className="font-semibold text-slate-700">{category}</span>
-                  <span className="font-medium text-slate-600">
+                  <span className="font-semibold text-slate-800">{category}</span>
+                  <span className="font-semibold text-slate-700">
                     {formatCurrency(total)} ({pct}%)
                   </span>
                 </div>
-                <div className="h-2.5 w-full overflow-hidden rounded-full bg-slate-100">
+                <div className="h-2.5 w-full overflow-hidden rounded-full bg-slate-200">
                   <div
                     className={`h-full rounded-full transition-all duration-300 ${style.bar}`}
                     style={{ width: `${pct}%` }}

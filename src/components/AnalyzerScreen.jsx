@@ -1,6 +1,7 @@
 import { Suspense, lazy, useState } from 'react';
 import {
   AlertCircle,
+  ArrowLeft,
   CheckCircle2,
   ClipboardList,
   Coins,
@@ -21,24 +22,24 @@ const AddTreatmentModal = lazy(() => import('./AddTreatmentModal'));
 
 const URGENCY_STYLES = {
   גבוהה: {
-    badge: 'border-rose-200 bg-rose-50 text-rose-800',
-    card: 'border-rose-200 bg-rose-50/70',
-    title: 'text-rose-900',
-    icon: 'text-rose-600',
+    badge: 'border-rose-300 bg-rose-50 text-rose-900',
+    card: 'border-rose-300 bg-rose-50/80',
+    title: 'text-rose-950',
+    icon: 'text-rose-700',
     hint: 'דורש התייחסות מיידית או בדיקת בטיחות לפני המשך נסיעה רגילה.',
   },
   בינונית: {
-    badge: 'border-amber-200 bg-amber-50 text-amber-800',
-    card: 'border-amber-200 bg-amber-50/70',
-    title: 'text-amber-900',
-    icon: 'text-amber-600',
+    badge: 'border-amber-300 bg-amber-50 text-amber-950',
+    card: 'border-amber-300 bg-amber-50/80',
+    title: 'text-amber-950',
+    icon: 'text-amber-800',
     hint: 'מומלץ לתאם בדיקה או טיפול במוסך בימים הקרובים.',
   },
   נמוכה: {
-    badge: 'border-teal-200 bg-teal-50 text-teal-800',
-    card: 'border-teal-200 bg-teal-50/70',
-    title: 'text-teal-900',
-    icon: 'text-teal-600',
+    badge: 'border-teal-300 bg-teal-50 text-teal-900',
+    card: 'border-teal-300 bg-teal-50/80',
+    title: 'text-teal-950',
+    icon: 'text-teal-800',
     hint: 'תחזוקה שוטפת או טיפול שהושלם — אין סימן לסכנה מיידית.',
   },
 };
@@ -131,30 +132,33 @@ export default function AnalyzerScreen({
       />
 
       {/* Intro & Input Card */}
-      <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-xs sm:p-6">
+      <section
+        aria-labelledby="analyzer-screen-heading"
+        className="rounded-2xl border border-slate-200 bg-white p-5 shadow-xs sm:p-6"
+      >
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div className="flex items-center gap-3">
-            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-sky-600 to-teal-600 text-white">
+            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-sky-700 to-teal-700 text-white">
               <Sparkles className="h-5 w-5" strokeWidth={2} aria-hidden="true" />
             </div>
             <div>
-              <h2 className="text-lg font-extrabold text-slate-900 sm:text-xl">
+              <h2 id="analyzer-screen-heading" className="text-lg font-extrabold text-slate-900 sm:text-xl">
                 מנתח חשבונית / תקלה
               </h2>
-              <p className="mt-0.5 text-xs text-slate-500">
+              <p className="mt-0.5 text-xs font-medium text-slate-600">
                 הדביקו טקסט מחשבונית מוסך או תארו נורת אזהרה עבור {vehicle.name}
               </p>
             </div>
           </div>
 
-          <span className="inline-flex items-center rounded-full border border-teal-200 bg-teal-50 px-3 py-1 text-xs font-semibold text-teal-800">
+          <span className="inline-flex items-center rounded-full border border-teal-300 bg-teal-50 px-3 py-1 text-xs font-bold text-teal-900">
             מחובר ל-Gemini AI
           </span>
         </div>
 
         {/* Quick Examples */}
         <div className="mt-5">
-          <p className="mb-2.5 text-xs font-semibold text-slate-600">דוגמאות מהירות לבדיקה:</p>
+          <p className="mb-2.5 text-xs font-semibold text-slate-700">דוגמאות מהירות לבדיקה:</p>
           <div className="flex flex-wrap gap-2">
             {ANALYZER_PRESETS.map((preset) => (
               <button
@@ -162,7 +166,7 @@ export default function AnalyzerScreen({
                 type="button"
                 disabled={isAnalyzing}
                 onClick={() => handlePresetClick(preset.text)}
-                className="inline-flex h-9 items-center rounded-full border border-slate-200 bg-slate-50 px-3.5 text-xs font-medium text-slate-700 transition hover:border-sky-300 hover:bg-sky-50 hover:text-sky-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 disabled:cursor-not-allowed disabled:opacity-60"
+                className="inline-flex h-9 items-center rounded-full border border-slate-300 bg-slate-50 px-3.5 text-xs font-semibold text-slate-800 transition hover:border-sky-700 hover:bg-sky-50 hover:text-sky-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-700 disabled:cursor-not-allowed disabled:opacity-60"
               >
                 {preset.label}
               </button>
@@ -170,9 +174,9 @@ export default function AnalyzerScreen({
           </div>
         </div>
 
-        <form onSubmit={handleSubmit} className="mt-5 space-y-4">
+        <form onSubmit={handleSubmit} noValidate className="mt-5 space-y-4">
           <div>
-            <label htmlFor="analyzer-input" className="mb-1.5 block text-xs font-semibold text-slate-700">
+            <label htmlFor="analyzer-input" className="mb-1.5 block text-xs font-semibold text-slate-800">
               טקסט החשבונית או תיאור הבעיה
             </label>
             <textarea
@@ -182,7 +186,12 @@ export default function AnalyzerScreen({
               placeholder="לדוגמה: החלפת רפידות וצלחות בלם קדמיות כולל נוזל בלמים 1,680 ש״ח... או: נדלקה נורת מנוע כתומה ויש רעידות ברמזור."
               value={inputText}
               onChange={(e) => setInputText(e.target.value)}
-              className="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-3 text-sm leading-relaxed text-slate-900 focus:border-sky-500 focus:outline-none focus:ring-2 focus:ring-sky-500/20 disabled:bg-slate-50"
+              aria-invalid={Boolean(errorState && !errorState.canRetry)}
+              className={`w-full rounded-xl border px-3.5 py-3 text-base leading-relaxed text-slate-900 placeholder:text-slate-500 focus:outline-none focus:ring-2 disabled:bg-slate-50 ${
+                errorState && !errorState.canRetry
+                  ? 'border-rose-400 bg-rose-50/40 focus:border-rose-600 focus:ring-rose-500/20'
+                  : 'border-slate-300 bg-white focus:border-sky-700 focus:ring-sky-700/20'
+              }`}
             />
           </div>
 
@@ -252,12 +261,12 @@ export default function AnalyzerScreen({
         <section
           aria-live="polite"
           aria-label="תוצאת ניתוח CarCare AI"
-          className="overflow-hidden rounded-2xl border border-sky-200 bg-white shadow-sm"
+          className="overflow-hidden rounded-2xl border border-sky-300 bg-white shadow-sm"
         >
           {/* Result Header */}
-          <div className="border-b border-slate-100 bg-gradient-to-l from-sky-50 to-teal-50/70 px-5 py-4 sm:px-6">
+          <div className="border-b border-slate-200 bg-gradient-to-l from-sky-50 to-teal-50/80 px-5 py-4 sm:px-6">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <span className="text-xs font-semibold text-sky-700">
+              <span className="text-xs font-bold text-sky-800">
                 {result.input_type || 'ניתוח CarCare AI'}
               </span>
               <span
@@ -272,22 +281,22 @@ export default function AnalyzerScreen({
 
           <div className="space-y-4 p-5 sm:p-6">
             {/* Card 1: What was done / issue meaning */}
-            <div className="rounded-xl border border-slate-200 bg-slate-50/70 p-4">
+            <div className="rounded-xl border border-slate-200 bg-slate-50 p-4">
               <h4 className="flex items-center gap-2 text-sm font-bold text-slate-900">
-                <ClipboardList className="h-4 w-4 shrink-0 text-sky-600" strokeWidth={2} aria-hidden="true" />
+                <ClipboardList className="h-4 w-4 shrink-0 text-sky-700" strokeWidth={2} aria-hidden="true" />
                 <span>מה בוצע / משמעות התקלה</span>
               </h4>
-              <p className="mt-2 text-sm leading-relaxed text-slate-700">{result.what_was_done}</p>
+              <p className="mt-2 text-sm leading-relaxed text-slate-800">{result.what_was_done}</p>
 
               {Array.isArray(result.key_points) && result.key_points.length > 0 && (
-                <ul className="mt-3.5 space-y-2 border-t border-slate-200/80 pt-3">
+                <ul className="mt-3.5 space-y-2 border-t border-slate-200 pt-3">
                   {result.key_points.map((point, idx) => (
                     <li
                       key={idx}
-                      className="flex items-start gap-2 text-xs leading-relaxed text-slate-700"
+                      className="flex items-start gap-2 text-xs font-medium leading-relaxed text-slate-800"
                     >
                       <CheckCircle2
-                        className="mt-0.5 h-4 w-4 shrink-0 text-teal-600"
+                        className="mt-0.5 h-4 w-4 shrink-0 text-teal-700"
                         strokeWidth={2}
                         aria-hidden="true"
                       />
@@ -305,34 +314,34 @@ export default function AnalyzerScreen({
                   <ShieldAlert className={`h-4 w-4 shrink-0 ${urgencyMeta.icon}`} strokeWidth={2} aria-hidden="true" />
                   <span>רמת דחיפות: {result.urgency}</span>
                 </h4>
-                <p className="mt-2 text-xs leading-relaxed text-slate-700">{urgencyMeta.hint}</p>
+                <p className="mt-2 text-xs font-medium leading-relaxed text-slate-800">{urgencyMeta.hint}</p>
               </div>
 
-              <div className="rounded-xl border border-sky-200 bg-sky-50/60 p-4">
+              <div className="rounded-xl border border-sky-300 bg-sky-50/70 p-4">
                 <div className="flex flex-wrap items-center justify-between gap-2">
-                  <h4 className="flex items-center gap-2 text-sm font-bold text-sky-900">
-                    <Coins className="h-4 w-4 shrink-0 text-sky-700" strokeWidth={2} aria-hidden="true" />
+                  <h4 className="flex items-center gap-2 text-sm font-bold text-sky-950">
+                    <Coins className="h-4 w-4 shrink-0 text-sky-800" strokeWidth={2} aria-hidden="true" />
                     <span>הערכת הוגנות מחיר</span>
                   </h4>
                   {typeof result.detected_cost_ils === 'number' && result.detected_cost_ils > 0 && (
-                    <span className="rounded-full border border-sky-200 bg-white px-2.5 py-0.5 text-xs font-bold text-sky-800 shadow-2xs">
+                    <span className="rounded-full border border-sky-300 bg-white px-2.5 py-0.5 text-xs font-bold text-sky-900 shadow-2xs">
                       זוהה: {formatCurrency(result.detected_cost_ils)}
                     </span>
                   )}
                 </div>
-                <p className="mt-2 text-xs leading-relaxed text-sky-950/90">
+                <p className="mt-2 text-xs font-medium leading-relaxed text-slate-800">
                   {result.price_fairness}
                 </p>
               </div>
             </div>
 
             {/* Card 4: Next Steps */}
-            <div className="rounded-xl border border-teal-200 bg-teal-50/60 p-4">
-              <h4 className="flex items-center gap-2 text-sm font-bold text-teal-900">
-                <Lightbulb className="h-4 w-4 shrink-0 text-teal-700" strokeWidth={2} aria-hidden="true" />
+            <div className="rounded-xl border border-teal-300 bg-teal-50/70 p-4">
+              <h4 className="flex items-center gap-2 text-sm font-bold text-teal-950">
+                <Lightbulb className="h-4 w-4 shrink-0 text-teal-800" strokeWidth={2} aria-hidden="true" />
                 <span>המלצה פרקטית להמשך</span>
               </h4>
-              <p className="mt-2 text-xs leading-relaxed text-teal-950/90">
+              <p className="mt-2 text-xs font-medium leading-relaxed text-slate-800">
                 {result.next_steps}
               </p>
             </div>
@@ -340,15 +349,16 @@ export default function AnalyzerScreen({
             {savedSuccess && (
               <div
                 role="status"
-                className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-teal-200 bg-teal-50 p-4 text-xs font-semibold text-teal-900"
+                className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-teal-300 bg-teal-50 p-4 text-xs font-bold text-teal-950"
               >
                 <div className="flex items-center gap-2">
-                  <CheckCircle2 className="h-4 w-4 shrink-0 text-teal-600" strokeWidth={2} aria-hidden="true" />
+                  <CheckCircle2 className="h-4 w-4 shrink-0 text-teal-700" strokeWidth={2} aria-hidden="true" />
                   <span>הניתוח נשמר בהצלחה בהיסטוריית הטיפולים של {vehicle.name}!</span>
                 </div>
                 {onNavigateHistory && (
                   <ActionButton variant="secondary" onClick={onNavigateHistory}>
                     <span>צפה בהיסטוריה</span>
+                    <ArrowLeft className="h-4 w-4 shrink-0" strokeWidth={2} aria-hidden="true" />
                   </ActionButton>
                 )}
               </div>
@@ -356,7 +366,7 @@ export default function AnalyzerScreen({
 
             {/* Action to log directly into maintenance_logs */}
             <div className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 pt-4">
-              <p className="text-xs text-slate-500">
+              <p className="text-xs font-medium text-slate-600">
                 מופעל על ידי Gemini AI דרך שרת מאובטח.
               </p>
 

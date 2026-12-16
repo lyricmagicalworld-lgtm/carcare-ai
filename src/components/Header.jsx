@@ -25,22 +25,23 @@ export default function Header({
       <div className="mx-auto max-w-4xl px-4 py-3.5 sm:px-6">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-3">
-            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-sky-600 to-teal-600 text-white shadow-xs">
+            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-sky-700 to-teal-700 text-white shadow-xs">
               <Car className="h-5 w-5" strokeWidth={2} aria-hidden="true" />
             </div>
             <div>
               <h1 className="text-lg font-extrabold leading-tight text-slate-900">
-                CarCare <span className="text-sky-600">AI</span>
+                CarCare <span className="text-sky-700">AI</span>
               </h1>
-              <p className="text-xs text-slate-500">ניהול תחזוקה חכם לרכב פרטי</p>
+              <p className="text-xs font-medium text-slate-600">ניהול תחזוקה חכם לרכב פרטי</p>
             </div>
           </div>
 
           <div className="flex flex-wrap items-center gap-2.5">
             {userEmail && (
               <span
+                dir="ltr"
                 title={userEmail}
-                className="hidden max-w-[190px] truncate rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-medium text-slate-600 sm:inline-block"
+                className="hidden max-w-[190px] truncate rounded-xl border border-slate-300 bg-slate-50 px-3 py-2 text-xs font-medium text-slate-700 sm:inline-block"
               >
                 {userEmail}
               </span>
@@ -60,7 +61,11 @@ export default function Header({
               {isSigningOut ? (
                 <Loader2 className="h-4 w-4 shrink-0 animate-spin" strokeWidth={2} aria-hidden="true" />
               ) : (
-                <LogOut className="h-4 w-4 shrink-0" strokeWidth={2} aria-hidden="true" />
+                <LogOut
+                  className="h-4 w-4 shrink-0 rtl:-scale-x-100"
+                  strokeWidth={2}
+                  aria-hidden="true"
+                />
               )}
               <span>{isSigningOut ? 'מתנתק...' : 'התנתק'}</span>
             </ActionButton>
@@ -70,18 +75,19 @@ export default function Header({
         {/* Vehicle Switcher Strip */}
         {hasVehicles && (
           <div className="mt-3.5 flex items-center gap-2.5 overflow-x-auto pb-1">
-            <span className="shrink-0 text-xs font-semibold text-slate-500">הרכבים שלי:</span>
+            <span className="shrink-0 text-xs font-semibold text-slate-700">הרכבים שלי:</span>
             {vehicles.map((vehicle) => {
               const isActive = vehicle.id === activeVehicleId;
               return (
                 <button
                   key={vehicle.id}
                   type="button"
+                  aria-pressed={isActive}
                   onClick={() => onSelectVehicle(vehicle.id)}
-                  className={`inline-flex h-9 shrink-0 items-center rounded-full border px-3.5 text-xs font-semibold transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 ${
+                  className={`inline-flex h-9 shrink-0 items-center rounded-full border px-3.5 text-xs font-semibold transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-700 focus-visible:ring-offset-1 ${
                     isActive
-                      ? 'border-sky-600 bg-sky-50 text-sky-800 shadow-2xs'
-                      : 'border-slate-200 bg-slate-50 text-slate-600 hover:border-slate-300 hover:bg-slate-100 hover:text-slate-900'
+                      ? 'border-sky-700 bg-sky-50 text-sky-900 shadow-2xs'
+                      : 'border-slate-300 bg-slate-50 text-slate-700 hover:border-slate-400 hover:bg-slate-100 hover:text-slate-950'
                   }`}
                 >
                   {vehicle.name} · {vehicle.year}
@@ -106,10 +112,10 @@ export default function Header({
                   type="button"
                   onClick={() => onTabChange(item.id)}
                   aria-current={isActive ? 'page' : undefined}
-                  className={`inline-flex h-10 items-center gap-2 rounded-xl px-4 text-sm font-semibold transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 ${
+                  className={`inline-flex h-10 items-center gap-2 rounded-xl px-4 text-sm font-semibold transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-700 focus-visible:ring-offset-1 ${
                     isActive
-                      ? 'bg-sky-600 text-white shadow-xs'
-                      : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'
+                      ? 'bg-sky-700 text-white shadow-xs'
+                      : 'text-slate-700 hover:bg-slate-100 hover:text-slate-950'
                   }`}
                 >
                   <Icon className="h-4 w-4 shrink-0" strokeWidth={2} aria-hidden="true" />
