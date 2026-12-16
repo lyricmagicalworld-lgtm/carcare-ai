@@ -1,9 +1,10 @@
 import { useState } from 'react';
-import { AlertCircle, Car, Loader2, X } from 'lucide-react';
+import { AlertCircle, Car, CheckCircle2, Loader2, Search, X } from 'lucide-react';
 import { translateSupabaseError } from '../utils/supabaseService';
 import { ActionButton, BackButton, ErrorAlert, IconButton, ModalDialog } from './ui';
 
 const CURRENT_YEAR = new Date().getFullYear();
+const GOV_VEHICLE_RESOURCE_ID = '053cea08-09bc-40ec-8f7a-156f0677aff3';
 
 export default function AddVehicleModal({ isOpen, onClose, onAddVehicle }) {
   const [nickname, setNickname] = useState('');
@@ -12,6 +13,9 @@ export default function AddVehicleModal({ isOpen, onClose, onAddVehicle }) {
   const [plate, setPlate] = useState('');
   const [odometer, setOdometer] = useState('45000');
   const [isSaving, setIsSaving] = useState(false);
+  const [isLookingUp, setIsLookingUp] = useState(false);
+  const [lookupError, setLookupError] = useState('');
+  const [lookupSuccess, setLookupSuccess] = useState('');
   const [fieldErrors, setFieldErrors] = useState({});
   const [submitError, setSubmitError] = useState(null); // { message, guidance }
 
@@ -85,6 +89,63 @@ export default function AddVehicleModal({ isOpen, onClose, onAddVehicle }) {
   function handleSubmit(e) {
     e.preventDefault();
     saveVehicle();
+  }
+
+  async function handleLookupVehicle() {
+    setLookupError('');
+    setLookupSuccess('');
+
+    const cleanPlate = plate.replace(/-/g, '').trim();
+    if (!cleanPlate || !/^\d+$/.test(cleanPlate)) {
+      setLookupError('יש להזין מספר רישוי תקין (ספרות בלבד או עם מקפים) לפני השליפה.');
+      return;
+    }
+
+    const baseUrl =
+      import.meta.env.VITE_GOV_VEHICLE_API_URL ||
+      'https://data.gov.il/api/3/action/datastore_search';
+    const params = new URLSearchParams({
+      resource_id: GOV_VEHICLE_RESOURCE_ID,
+      filters: JSON.stringify({ mispar_rechev: Number.parseInt(cleanPlate, 10) }),
+    });
+
+    setIsLookingUp(true);
+    try {
+      const response = await fetch(`${baseUrl}?${params.toString()}`);
+      if (!response.ok) {
+        throw new Error(`HTTP ${response.status}`);
+      }
+      const data = await response.json();
+      const record = data?.success ? data?.result?.records?.[0] : null;
+
+      if (!record) {
+        setLookupError('לא נמצאו נתונים עבור מספר רישוי זה במאגר משרד התחבורה.');
+        return;
+      }
+
+      const fullModel = [record.tozeret_nm, record.kinuy_mishari]
+        .filter(Boolean)
+        .join(' ')
+        .trim();
+      if (fullModel) {
+        setMakeModel(fullModel);
+        clearFieldError('makeModel');
+      }
+      if (record.shnat_yitzur) {
+        setYear(String(record.shnat_yitzur));
+        clearFieldError('year');
+      }
+
+      const fuelText = record.sug_delek_nm ? `סוג דלק: ${record.sug_delek_nm}` : 'סוג דלק: לא צוין';
+      const testDateText = record.tokef_dt
+        ? `תוקף טסט: ${String(record.tokef_dt).split('T')[0]}`
+        : 'תוקף טסט: לא צוין';
+      setLookupSuccess(`פרטי הרכב נשלפו בהצלחה! ${fuelText} · ${testDateText}`);
+    } catch {
+      setLookupError('אירעה שגיאת תקשורת מול מאגר משרד התחבורה. בדקו את החיבור לאינטרנט ונסו שוב.');
+    } finally {
+      setIsLookingUp(false);
+    }
   }
 
   const inputBaseClass =
@@ -242,18 +303,52 @@ export default function AddVehicleModal({ isOpen, onClose, onAddVehicle }) {
 
         <div>
           <label htmlFor="vehicle-plate" className="mb-1.5 block text-xs font-semibold text-slate-800">
-            מספר רישוי (דמה)
+            מספר רישוי
           </label>
-          <input
-            id="vehicle-plate"
-            type="text"
-            dir="ltr"
-            placeholder="00-999-00"
-            value={plate}
-            onChange={(e) => setPlate(e.target.value)}
-            disabled={isSaving}
-            className={`${inputBaseClass} ${inputNormalClass} text-start`}
-          />
+          <div className="flex flex-col gap-2 sm:flex-row">
+            <input
+              id="vehicle-plate"
+              type="text"
+              dir="ltr"
+              placeholder="00-999-00"
+              value={plate}
+              onChange={(e) => {
+                setPlate(e.target.value);
+                if (lookupError) setLookupError('');
+                if (lookupSuccess) setLookupSuccess('');
+              }}
+              disabled={isSaving || isLookingUp}
+              aria-invalid={Boolean(lookupError)}
+              aria-describedby={lookupError ? 'vehicle-plate-error' : undefined}
+              className={`${inputBaseClass} ${lookupError ? inputErrorClass : inputNormalClass} text-start sm:flex-1`}
+            />
+            <ActionButton
+              type="button"
+              variant="secondary"
+              onClick={handleLookupVehicle}
+              disabled={isSaving || isLookingUp}
+              className="h-12 shrink-0"
+            >
+              {isLookingUp ? (
+                <Loader2 className="h-4 w-4 shrink-0 animate-spin" strokeWidth={2} aria-hidden="true" />
+              ) : (
+                <Search className="h-4 w-4 shrink-0" strokeWidth={2} aria-hidden="true" />
+              )}
+              <span>{isLookingUp ? 'שולף פרטים...' : 'שלוף פרטים לפי לוחית'}</span>
+            </ActionButton>
+          </div>
+          {lookupError && (
+            <p id="vehicle-plate-error" role="alert" className="mt-1.5 flex items-start gap-1.5 text-xs font-semibold text-rose-800">
+              <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-rose-700" strokeWidth={2} aria-hidden="true" />
+              <span>{lookupError}</span>
+            </p>
+          )}
+          {lookupSuccess && (
+            <p role="status" className="mt-1.5 flex items-start gap-1.5 text-xs font-semibold text-emerald-800">
+              <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-emerald-700" strokeWidth={2} aria-hidden="true" />
+              <span>{lookupSuccess}</span>
+            </p>
+          )}
         </div>
 
         <div className="flex flex-col-reverse gap-3 border-t border-slate-100 pt-4 sm:flex-row sm:justify-end">

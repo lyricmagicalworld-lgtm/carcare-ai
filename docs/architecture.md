@@ -96,3 +96,9 @@ erDiagram
 4. **הצלחה (Success)**: רכיב `StatusToast` נגיש עם `role="status"` ו-`aria-live="polite"` המציג משוב ברור על כל פעולה שהצליחה (הוספת רכב, שמירת טיפול, עדכון קילומטראז׳, מחיקת טיפול, הוספת/השלמת תזכורת וניתוח חשבונית).
 5. **אימות (Validation)**: הודעות שגיאה טקסטואליות ממוקדות עם `aria-invalid` ו-`aria-describedby` מתחת לשדות לא-תקינים בכל הטפסים (`AuthScreen`, `AddVehicleModal`, `AddTreatmentModal`, עדכון קילומטראז׳ ותזכורות).
 6. **אישור לפני פעולה הרסנית (Confirmation)**: שימוש ברכיב `ConfirmDialog` המבוסס על `ModalDialog` ("בטוח שרוצים למחוק...?" עם כפתורי "ביטול" ו"אישור מחיקה") לפני מחיקת רשומות טיפול, ללא שימוש ב-`window.confirm`.
+
+## שליפת פרטי רכב ממאגר משרד התחבורה (`data.gov.il`)
+
+בחלון הוספת רכב (`AddVehicleModal`) קיים כפתור "שלוף פרטים לפי לוחית" המתחבר ל-API הרשמי של משרד התחבורה (`VITE_GOV_VEHICLE_API_URL`, משאב `053cea08-09bc-40ec-8f7a-156f0677aff3`):
+- מנקה מקפים ממספר הרישוי ושולח בקשת `GET` עם `filters={"mispar_rechev": <מספר>}`.
+- ממלא אוטומטית יצרן ודגם (`tozeret_nm` + `kinuy_mishari`) ושנת ייצור (`shnat_yitzur`), ומציג הודעת הצלחה עם סוג הדלק (`sug_delek_nm`) ותוקף הטסט (`tokef_dt`).
