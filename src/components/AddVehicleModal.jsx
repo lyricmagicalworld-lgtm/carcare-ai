@@ -31,18 +31,28 @@ export default function AddVehicleModal({ isOpen, onClose, onAddVehicle }) {
   function validateFields() {
     const errors = {};
     const trimmedMakeModel = makeModel.trim();
-    const trimmedNickname = nickname.trim();
+    const trimmedPlate = plate.trim();
+    const cleanPlate = trimmedPlate.replace(/[-\s]/g, '');
     const parsedYear = Number(year);
     const parsedOdometer = Number(odometer);
 
-    if (!trimmedMakeModel && !trimmedNickname) {
-      errors.makeModel = 'יש להזין יצרן ודגם או כינוי לרכב (לדוגמה: טויוטה קורולה).';
+    if (trimmedMakeModel.length < 2 || /^\d+$/.test(trimmedMakeModel)) {
+      errors.makeModel = 'יש להזין יצרן ודגם תקין (לפחות 2 תווים, לא ספרות בלבד).';
     }
-    if (!parsedYear || parsedYear < 1985 || parsedYear > CURRENT_YEAR + 1) {
-      errors.year = `שנת הייצור חייבת להיות בין 1985 ל-${CURRENT_YEAR + 1}.`;
+    if (
+      year.trim() === '' ||
+      Number.isNaN(parsedYear) ||
+      !Number.isInteger(parsedYear) ||
+      parsedYear < 1950 ||
+      parsedYear > CURRENT_YEAR + 1
+    ) {
+      errors.year = `שנת הייצור חייבת להיות בין 1950 ל-${CURRENT_YEAR + 1}.`;
     }
     if (odometer.trim() === '' || Number.isNaN(parsedOdometer) || parsedOdometer < 0) {
       errors.odometer = 'יש להזין קילומטראז׳ תקין (0 ומעלה).';
+    }
+    if (trimmedPlate !== '' && !/^\d{7,8}$/.test(cleanPlate)) {
+      errors.plate = 'מספר רישוי חייב להכיל 7 או 8 ספרות בלבד (ניתן להזין עם מקפים או רווחים).';
     }
 
     setFieldErrors(errors);
@@ -64,9 +74,9 @@ export default function AddVehicleModal({ isOpen, onClose, onAddVehicle }) {
     try {
       await onAddVehicle({
         nickname: trimmedNickname || trimmedMakeModel,
-        makeModel: trimmedMakeModel || trimmedNickname,
+        makeModel: trimmedMakeModel,
         year: parsedYear,
-        plate: plate.trim() || '00-999-00 (דמה)',
+        plate: plate.trim() || 'ללא מספר רישוי',
         odometer: Math.round(parsedOdometer),
       });
 
@@ -241,7 +251,6 @@ export default function AddVehicleModal({ isOpen, onClose, onAddVehicle }) {
             value={nickname}
             onChange={(e) => {
               setNickname(e.target.value);
-              clearFieldError('makeModel');
             }}
             disabled={isSaving}
             className={`${inputBaseClass} ${inputNormalClass}`}
@@ -256,7 +265,7 @@ export default function AddVehicleModal({ isOpen, onClose, onAddVehicle }) {
             <input
               id="vehicle-year"
               type="number"
-              min="1985"
+              min="1950"
               max={CURRENT_YEAR + 1}
               value={year}
               onChange={(e) => {
@@ -316,13 +325,14 @@ export default function AddVehicleModal({ isOpen, onClose, onAddVehicle }) {
               value={plate}
               onChange={(e) => {
                 setPlate(e.target.value);
+                clearFieldError('plate');
                 if (lookupError) setLookupError('');
                 if (lookupSuccess) setLookupSuccess('');
               }}
               disabled={isSaving || isLookingUp}
-              aria-invalid={Boolean(lookupError)}
-              aria-describedby={lookupError ? 'vehicle-plate-error' : undefined}
-              className={`${inputBaseClass} ${lookupError ? inputErrorClass : inputNormalClass} text-start sm:flex-1`}
+              aria-invalid={Boolean(fieldErrors.plate || lookupError)}
+              aria-describedby={fieldErrors.plate || lookupError ? 'vehicle-plate-error' : undefined}
+              className={`${inputBaseClass} ${fieldErrors.plate || lookupError ? inputErrorClass : inputNormalClass} text-start sm:flex-1`}
             />
             <ActionButton
               type="button"
@@ -339,10 +349,10 @@ export default function AddVehicleModal({ isOpen, onClose, onAddVehicle }) {
               <span>{isLookingUp ? 'שולף נתונים...' : 'שלוף פרטים לפי לוחית'}</span>
             </ActionButton>
           </div>
-          {lookupError && (
+          {(fieldErrors.plate || lookupError) && (
             <p id="vehicle-plate-error" role="alert" className="mt-1.5 flex items-start gap-1.5 text-xs font-semibold text-rose-800">
               <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-rose-700" strokeWidth={2} aria-hidden="true" />
-              <span>{lookupError}</span>
+              <span>{fieldErrors.plate || lookupError}</span>
             </p>
           )}
           {lookupSuccess && (
